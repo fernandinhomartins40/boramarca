@@ -39,11 +39,10 @@ JWT_ACCESS_SECRET=$(r 48)
 JWT_REFRESH_SECRET=$(r 48)
 WHATSAPP_WEBHOOK_SECRET=$(r 24)
 # Nunca troque depois que houver tokens salvos (ficam ilegíveis)
-DATA_ENCRYPTION_KEY=$(openssl rand -base64 32)
 # Conta de revisão das lojas: número que não é de ninguém + código fixo
 REVIEW_PHONE=+5511900009999
 REVIEW_OTP=$(shuf -i 100000-999999 -n 1)
-# Chaves de IA, transcrição, Alexa, Voice Monkey e push: docs/PENDENCIAS-HUMANAS.md (vazio = desligado)
+# Chaves de IA, transcrição e push: docs/PENDENCIAS-HUMANAS.md (vazio = desligado)
 LLM_PRIMARY_BASE_URL=https://api.deepseek.com
 LLM_PRIMARY_API_KEY=
 LLM_PRIMARY_MODEL=deepseek-flash
@@ -55,10 +54,6 @@ TRANSCRIBE_API_KEY=
 TRANSCRIBE_MODEL=whisper-large-v3-turbo
 PUSH_PROVIDER=expo
 EXPO_ACCESS_TOKEN=
-ALEXA_SKILL_ID=
-ALEXA_OAUTH_CLIENT_ID=alexa-skill
-ALEXA_OAUTH_CLIENT_SECRET=
-VOICE_MONKEY_TOKEN=
 RELEASE=latest
 EOF
   echo ".env.prod criado em $ENV"

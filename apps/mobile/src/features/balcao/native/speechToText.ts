@@ -15,10 +15,7 @@ export interface RecognitionModule {
   requestMicrophonePermissionsAsync(): Promise<{ granted: boolean }>;
   getSpeechRecognizerPermissionsAsync(): Promise<{ granted: boolean }>;
   requestSpeechRecognizerPermissionsAsync(): Promise<{ granted: boolean }>;
-  addListener<K extends keyof Events>(
-    event: K,
-    fn: (e: Events[K]) => void,
-  ): { remove(): void };
+  addListener<K extends keyof Events>(event: K, fn: (e: Events[K]) => void): { remove(): void };
 }
 
 export interface MicHolder {

@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import { AppState, Platform } from 'react-native';
-import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import type { Device as RegisteredDevice } from '@boramarca/shared';
@@ -9,21 +8,18 @@ import { useSession } from '@/features/auth/session';
 import { getNotificationPermission } from '@/features/notifications';
 
 /**
- * Sends this phone's Expo push token to `POST /devices` (decisions with Sim/Não arrive by push).
- * Never asks for the permission (NotificationPermissionCard does that): only registers when it is
- * already granted. Docs checked on 15/11/2026 (expo-notifications 58.1, getExpoPushTokenAsync):
- * needs a physical device and the EAS `projectId`; the call reaches Expo's servers, so it can fail
- * offline — every failure is swallowed and retried on the next foreground.
- * Without `extra.eas.projectId` (no `eas init` yet) nothing is registered: docs/PENDENCIAS-HUMANAS.md, item 5.
+ * Sends this phone's native push token to `POST /devices` (decisions with Sim/Não arrive by push):
+ * the FCM token on Android, the APNs token on iPhone (`getDevicePushTokenAsync`). The API sends
+ * straight to FCM/APNs, no Expo account. Never asks for the permission (NotificationPermissionCard
+ * does that): only registers when it is already granted. Needs a physical device; every failure
+ * is swallowed and retried on the next foreground.
  */
 export async function registerPushDevice(): Promise<RegisteredDevice | null> {
   if (Platform.OS !== 'android' && Platform.OS !== 'ios') return null;
   if (!Device.isDevice) return null;
   if ((await getNotificationPermission()) !== 'granted') return null;
-  const projectId: string | undefined =
-    Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
-  if (!projectId) return null;
-  const { data: pushToken } = await Notifications.getExpoPushTokenAsync({ projectId });
+  const { data: pushToken } = await Notifications.getDevicePushTokenAsync();
+  if (typeof pushToken !== 'string' || !pushToken) return null;
   return data.devices.register({ pushToken, platform: Platform.OS });
 }
 

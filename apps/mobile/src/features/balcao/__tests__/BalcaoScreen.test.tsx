@@ -36,7 +36,10 @@ it('runs the proactive flow from the dev panel: aviso → pergunta → "sim" →
 
   await openDevPanel();
   await fireEvent.press(await screen.findByText('Simular decisão', {}, slow));
-  await waitFor(() => expect(useBalcaoStore.getState().snapshot.status).toBe('esperando_resposta'), slow);
+  await waitFor(
+    () => expect(useBalcaoStore.getState().snapshot.status).toBe('esperando_resposta'),
+    slow,
+  );
   const decision = useBalcaoStore.getState().snapshot.decision!;
   expect(chime).toHaveBeenCalledTimes(1);
   expect(tts.spoken).toEqual([decision.question]);
@@ -58,5 +61,7 @@ it('shows the low volume warning', async () => {
   await renderBalcao();
   await openDevPanel();
   await fireEvent.press(await screen.findByText('Volume baixo', {}, slow));
-  expect(await screen.findByText('Volume baixo — aumente para ouvir os avisos', {}, slow)).toBeTruthy();
+  expect(
+    await screen.findByText('Volume baixo — aumente para ouvir os avisos', {}, slow),
+  ).toBeTruthy();
 });

@@ -72,9 +72,7 @@ describe('Prepare seu balcão (Android)', () => {
 
     const next = await screen.findByRole('button', { name: 'Continuar' });
     expect(next).toBeDisabled();
-    expect(
-      screen.getByText('Para ativar o Modo Balcão, permita as notificações.'),
-    ).toBeTruthy();
+    expect(screen.getByText('Para ativar o Modo Balcão, permita as notificações.')).toBeTruthy();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Ativar' }));
     expect(mockNotif.request).toHaveBeenCalled();

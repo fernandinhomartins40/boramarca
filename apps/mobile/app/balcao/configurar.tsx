@@ -142,7 +142,11 @@ function Step(props: {
                 <Button label={button.label} variant="secondary" onPress={button.onPress} />
               ) : null}
               {props.extra ? (
-                <Button label={props.extra.label} variant="secondary" onPress={props.extra.onPress} />
+                <Button
+                  label={props.extra.label}
+                  variant="secondary"
+                  onPress={props.extra.onPress}
+                />
               ) : null}
             </View>
           ) : null}
@@ -152,7 +156,15 @@ function Step(props: {
   );
 }
 
-function TopBar({ title, subtitle, onBack }: { title: string; subtitle: string; onBack: () => void }) {
+function TopBar({
+  title,
+  subtitle,
+  onBack,
+}: {
+  title: string;
+  subtitle: string;
+  onBack: () => void;
+}) {
   const t = useTheme();
   return (
     <View style={{ gap: t.spacing.lg }}>
@@ -229,7 +241,8 @@ function Checklist({ onContinue }: { onContinue: () => void }) {
   async function askMic() {
     const p = await recognition?.requestMicrophonePermissionsAsync().catch(() => null);
     setMic(p?.granted ? 'ok' : 'todo');
-    if (!p?.granted) showToast('Sem o microfone o balcão não te ouve. Libere nas configurações.', 'danger');
+    if (!p?.granted)
+      showToast('Sem o microfone o balcão não te ouve. Libere nas configurações.', 'danger');
   }
 
   /** Live level for 5 s ("Fale algo…") using the recognizer's volume events. */
@@ -356,7 +369,9 @@ function Checklist({ onContinue }: { onContinue: () => void }) {
           extra={
             battery !== 'ok'
               ? {
-                  label: showSteps ? 'Esconder passo a passo' : `Passo a passo: ${BRAND_NAME[brand]}`,
+                  label: showSteps
+                    ? 'Esconder passo a passo'
+                    : `Passo a passo: ${BRAND_NAME[brand]}`,
                   onPress: () => setShowSteps((v) => !v),
                 }
               : undefined
@@ -540,7 +555,9 @@ function FinalTest({ onMissing }: { onMissing: () => void }) {
                 <Text variant="heading" weight="bold">
                   Reconheci sua voz
                 </Text>
-                <Text variant="bodySmall">Perfeito! Já posso te atender por voz aqui no balcão.</Text>
+                <Text variant="bodySmall">
+                  Perfeito! Já posso te atender por voz aqui no balcão.
+                </Text>
               </View>
             </View>
           </Card>

@@ -19,6 +19,17 @@ import {
   SignupVerifyBody,
 } from './signup';
 import {
+  AssistantAnnouncement,
+  AssistantClaimBody,
+  AssistantDevice,
+  AssistantDeviceList,
+  AssistantNextQuery,
+  AssistantPairBody,
+  AssistantPairPollBody,
+  AssistantPairPollResponse,
+  AssistantPairResponse,
+} from './assistant';
+import {
   AiPauseRequest,
   AiSettings,
   AiSettingsPatch,
@@ -26,15 +37,6 @@ import {
   MessagePreviewRequest,
   MessagePreviewResponse,
 } from './ai';
-import {
-  AlexaOAuthAuthorizeQuery,
-  AlexaOAuthTokenRequest,
-  AlexaOAuthTokenResponse,
-  AlexaSettingsPatch,
-  AlexaSettingsResponse,
-  AlexaSkillRequest,
-  AlexaSkillResponse,
-} from './alexa';
 import {
   AgendaQuery,
   AgendaResponse,
@@ -669,51 +671,6 @@ export const routes = {
       response: KitLeadCreateResponse,
     }),
   },
-  alexa: {
-    skill: r({
-      method: 'POST',
-      path: '/alexa/skill',
-      auth: 'public',
-      body: AlexaSkillRequest,
-      response: AlexaSkillResponse,
-    }),
-    /** Account linking: shows the phone + code login page, then redirects to Amazon with `code`. */
-    oauthAuthorize: r({
-      method: 'GET',
-      path: '/alexa/oauth/authorize',
-      auth: 'public',
-      query: AlexaOAuthAuthorizeQuery,
-      response: OkResponse,
-    }),
-    oauthToken: r({
-      method: 'POST',
-      path: '/alexa/oauth/token',
-      auth: 'public',
-      body: AlexaOAuthTokenRequest,
-      response: AlexaOAuthTokenResponse,
-    }),
-    /** Per-professional Voice Monkey announcement settings (token is write-only). */
-    settings: r({
-      method: 'GET',
-      path: '/alexa/settings',
-      auth: 'jwt',
-      response: AlexaSettingsResponse,
-    }),
-    updateSettings: r({
-      method: 'PATCH',
-      path: '/alexa/settings',
-      auth: 'jwt',
-      body: AlexaSettingsPatch,
-      response: AlexaSettingsResponse,
-    }),
-    /** Unlinks the Alexa account: every Alexa token of this professional stops working. */
-    unlink: r({
-      method: 'DELETE',
-      path: '/alexa/link',
-      auth: 'jwt',
-      response: AlexaSettingsResponse,
-    }),
-  },
   /** Free sign-up and login by e-mail code (signup.ts); per-IP limit like /auth/otp/*. */
   signup: {
     request: r({
@@ -764,6 +721,53 @@ export const routes = {
       auth: 'public',
       body: PasswordResetBody,
       response: OtpVerifyResponse,
+    }),
+  },
+  /**
+   * Voice assistant device (assistant.ts). `pair*` and `next` are called by the device: `pair*`
+   * without auth, `next` with its `bmd_` token (checked in the handler, not a JWT).
+   */
+  assistant: {
+    pair: r({
+      method: 'POST',
+      path: '/assistant/pair',
+      auth: 'public',
+      body: AssistantPairBody,
+      response: AssistantPairResponse,
+    }),
+    pairPoll: r({
+      method: 'POST',
+      path: '/assistant/pair/poll',
+      auth: 'public',
+      body: AssistantPairPollBody,
+      response: AssistantPairPollResponse,
+    }),
+    next: r({
+      method: 'GET',
+      path: '/assistant/next',
+      auth: 'public',
+      query: AssistantNextQuery,
+      response: AssistantAnnouncement,
+    }),
+    devices: r({
+      method: 'GET',
+      path: '/assistant/devices',
+      auth: 'jwt',
+      response: AssistantDeviceList,
+    }),
+    claim: r({
+      method: 'POST',
+      path: '/assistant/devices',
+      auth: 'jwt',
+      body: AssistantClaimBody,
+      response: AssistantDevice,
+    }),
+    remove: r({
+      method: 'DELETE',
+      path: '/assistant/devices/:id',
+      auth: 'jwt',
+      params: IdParams,
+      response: OkResponse,
     }),
   },
   /** Subscription (docs/COBRANCA.md): only the owner; without ASAAS_API_KEY writes are 503. */

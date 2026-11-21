@@ -64,6 +64,20 @@
       "when": 1794947754749,
       "tag": "0008_password",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795292501030,
+      "tag": "0009_remove_alexa",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795292508805,
+      "tag": "0010_assistente",
+      "breakpoints": true
     }
   ]
 }

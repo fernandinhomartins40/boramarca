@@ -29,7 +29,14 @@ import { BILLING_CRON, BILLING_JOB, expireSubscriptions } from '../modules/billi
 import { createToolRunner } from '../modules/ai/tools';
 import { createDecisions } from '../modules/decisions/service';
 import { createNotifier } from '../modules/devices/notify';
-import { ExpoPush, FakePush, type PushSender } from '../modules/devices/push';
+import {
+  ApnsSender,
+  FakePush,
+  FcmSender,
+  NativePush,
+  type FcmServiceAccount,
+  type PushSender,
+} from '../modules/devices/push';
 import {
   createDemoGateway,
   createPrimaryGateway,
@@ -122,8 +129,22 @@ export default fp<{ overrides?: MessagingOverrides }>(async (app, { overrides = 
       : (createTranscriberFromEnv(env) ?? (prod ? null : new FakeTranscriber('áudio de teste')));
   const push =
     overrides.push ??
-    ((config.PUSH_PROVIDER ?? (prod ? 'expo' : 'fake')) === 'expo'
-      ? new ExpoPush({ accessToken: config.EXPO_ACCESS_TOKEN })
+    ((config.PUSH_PROVIDER ?? (prod ? 'native' : 'fake')) === 'native'
+      ? new NativePush(
+          config.FCM_SERVICE_ACCOUNT_JSON
+            ? new FcmSender(JSON.parse(config.FCM_SERVICE_ACCOUNT_JSON) as FcmServiceAccount)
+            : null,
+          config.APNS_KEY_P8 && config.APNS_KEY_ID && config.APNS_TEAM_ID
+            ? new ApnsSender({
+                keyP8: config.APNS_KEY_P8.replace(/\\n/g, '\n'),
+                keyId: config.APNS_KEY_ID,
+                teamId: config.APNS_TEAM_ID,
+                bundleId: config.APNS_BUNDLE_ID,
+                production: config.APNS_PRODUCTION,
+              })
+            : null,
+          (platform, n) => app.log.warn({ platform, n }, 'push skipped: no credentials'),
+        )
       : new FakePush());
 
   const queues = createQueues(

@@ -48,10 +48,21 @@ const Env = z.object({
   TRANSCRIBE_API_KEY: z.string().optional(),
   TRANSCRIBE_MODEL: z.string().optional(),
   TRANSCRIBE_LANGUAGE: z.string().optional(),
-  /** `expo` (default in production) or `fake` (default elsewhere: notifications go to the log). */
-  PUSH_PROVIDER: z.enum(['expo', 'fake']).optional(),
-  /** Only when "enhanced push security" is on in the Expo project. */
-  EXPO_ACCESS_TOKEN: z.string().optional(),
+  /** `native` (default in production: FCM + APNs) or `fake` (default elsewhere: log only). */
+  PUSH_PROVIDER: z.enum(['native', 'fake']).optional(),
+  /** Android push: the Firebase service account JSON (project boramarca-app), in one line. */
+  FCM_SERVICE_ACCOUNT_JSON: z.string().optional(),
+  /** iPhone push: APNs key (.p8 contents; "
+" for line breaks), its id and the Apple team id. */
+  APNS_KEY_P8: z.string().optional(),
+  APNS_KEY_ID: z.string().optional(),
+  APNS_TEAM_ID: z.string().optional(),
+  APNS_BUNDLE_ID: z.string().default('br.com.boramarca.app'),
+  /** false = sandbox (development builds). */
+  APNS_PRODUCTION: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
   /** Minutes the professional has to answer a Decision before the neutral reply goes out. */
   DECISION_DEADLINE_MINUTES: z.coerce.number().int().min(1).max(240).optional(),
   /** Behind a reverse proxy (Caddy): trust X-Forwarded-For so per-IP limits see the real client. */
@@ -62,17 +73,11 @@ const Env = z.object({
   /** Per-IP limits, per 10 minutes: public site form (POST /leads) and each /auth/otp/* route. */
   RATE_LIMIT_LEADS_MAX: z.coerce.number().int().min(1).default(5),
   RATE_LIMIT_OTP_MAX: z.coerce.number().int().min(1).default(30),
-  /** Alexa (packages/alexa/.env.example). Without the three, the skill and linking answer 503. */
-  ALEXA_SKILL_ID: z.string().startsWith('amzn1.ask.skill.').optional(),
-  ALEXA_OAUTH_CLIENT_ID: z.string().min(1).optional(),
-  ALEXA_OAUTH_CLIENT_SECRET: z.string().min(16).optional(),
-  /** Fallback Voice Monkey v3 token for professionals who did not save their own. */
-  VOICE_MONKEY_TOKEN: z.string().min(1).optional(),
-  /** 32 bytes, base64: encrypts secrets stored per professional (Voice Monkey token). */
-  DATA_ENCRYPTION_KEY: z
-    .string()
-    .refine((s) => Buffer.from(s, 'base64').length === 32, '32 bytes em base64')
-    .optional(),
+  /** Text to speech for the voice assistant (OpenAI-compatible /audio/speech; the whisper service). */
+  TTS_BASE_URL: z.string().optional(),
+  TTS_API_KEY: z.string().optional(),
+  TTS_MODEL: z.string().optional(),
+  TTS_VOICE: z.string().optional(),
   /** Transactional e-mail (lib/mail). Without the key mails are only logged. */
   VELOMAIL_API_URL: z.url().default('https://www.velomail.com.br/api/emails/send'),
   VELOMAIL_API_KEY: z.string().min(1).optional(),

@@ -19,7 +19,7 @@ export default function TermosPage() {
       intro={
         <p>
           Estes termos valem para o app <strong>Bora Marca</strong> (Android e iPhone), o painel
-          web, a skill da Alexa e o site. Ao criar uma conta, você concorda com eles e com a{' '}
+          web, o assistente de voz e o site. Ao criar uma conta, você concorda com eles e com a{' '}
           <Link href="/privacidade">Política de privacidade</Link>.
         </p>
       }
@@ -111,13 +111,13 @@ export default function TermosPage() {
         <li>Em contas de saúde, a IA trata só de horário, serviço, preço e endereço.</li>
       </ul>
 
-      <h2>7. Voz, Modo Balcão e Alexa</h2>
+      <h2>7. Voz, Modo Balcão e assistente de voz</h2>
       <p>
         No Android, o Modo Balcão pode escutar com a tela bloqueada, com uma notificação fixa
         avisando. No iPhone, funciona com o app aberto e a tela acesa; com o app fechado, os pedidos
         chegam por notificação. O reconhecimento de voz depende do aparelho, do ambiente e da
-        conexão, e pode falhar. A integração com a Alexa é opcional e depende de serviços da Amazon
-        e do Voice Monkey.
+        conexão, e pode falhar. O assistente de voz (aparelho do balcão) é opcional e depende do
+        Wi-Fi do local.
       </p>
 
       <h2>8. Planos</h2>

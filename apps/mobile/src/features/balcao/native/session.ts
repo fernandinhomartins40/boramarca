@@ -120,7 +120,10 @@ export function createBalcaoSession(deps: SessionDeps): BalcaoSession {
         deps.notify(SPEAKER_LOST, 'danger');
         void deps.say(SPEAKER_LOST).catch(() => undefined);
       } else {
-        deps.notify(route.name ? `${route.name} conectada de novo.` : 'Caixa conectada de novo.', 'success');
+        deps.notify(
+          route.name ? `${route.name} conectada de novo.` : 'Caixa conectada de novo.',
+          'success',
+        );
       }
     },
   };

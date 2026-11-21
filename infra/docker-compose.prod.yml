@@ -173,9 +173,26 @@ services:
       start_period: 30s
     deploy: { resources: { limits: { memory: 1g } } }
 
+  whisper:
+    <<: *service
+    # Free WhatsApp audio transcription on the VPS (faster-whisper, OpenAI-compatible
+    # /v1/audio/transcriptions). API: TRANSCRIBE_BASE_URL=http://whisper:8000/v1,
+    # TRANSCRIBE_MODEL=Systran/faster-whisper-small, TRANSCRIBE_API_KEY = the key below.
+    # The model is downloaded once into the volume (docs/OPERACAO.md, "Transcrição").
+    image: ghcr.io/speaches-ai/speaches:0.8.3-cpu
+    environment:
+      API_KEY: ${TRANSCRIBE_API_KEY:-}
+      WHISPER__COMPUTE_TYPE: int8
+      # Keep the model in memory (loading it takes ~10 s).
+      WHISPER__TTL: '-1'
+    volumes:
+      - whisper_models:/home/ubuntu/.cache/huggingface
+    deploy: { resources: { limits: { memory: 2g, cpus: '2' } } }
+
 volumes:
   caddy_data:
   caddy_config:
   postgres_data:
   redis_data:
   evolution_instances:
+  whisper_models:

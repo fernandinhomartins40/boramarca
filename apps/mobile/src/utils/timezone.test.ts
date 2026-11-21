@@ -2,7 +2,13 @@ import { dayTitle, clock } from '@/features/agenda/format';
 import { listTime } from '@/features/conversations/format';
 import { pauseUntil } from '@/features/settings/aiStore';
 import { atMinute, buildTimeline, dateOnly, minuteOfDay } from './agenda';
-import { DEFAULT_TIMEZONE, salonClock, salonInstant, salonTimezone, setSalonTimezone } from './timezone';
+import {
+  DEFAULT_TIMEZONE,
+  salonClock,
+  salonInstant,
+  salonTimezone,
+  setSalonTimezone,
+} from './timezone';
 
 // A store reviewer abroad: the phone is in London (GMT) or Kiribati (UTC+14), the salon in São Paulo.
 const deviceTz = process.env.TZ;

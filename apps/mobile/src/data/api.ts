@@ -197,10 +197,12 @@ export function createApiData(api: ApiClient, phoneSignIn?: PhoneSignIn): DataLa
       summary: (moment) => api.call(r.voice.summary, { query: { moment } }),
     },
     devices,
-    alexa: {
-      getSettings: () => api.call(r.alexa.settings),
-      updateSettings: (body) => api.call(r.alexa.updateSettings, { body }),
-      unlink: () => api.call(r.alexa.unlink),
+    assistant: {
+      list: async () => (await api.call(r.assistant.devices)).items,
+      claim: (body) => api.call(r.assistant.claim, { body }),
+      remove: async (deviceId) => {
+        await api.call(r.assistant.remove, id(deviceId));
+      },
     },
   };
 }

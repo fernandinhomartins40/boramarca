@@ -77,7 +77,6 @@ describe('route contracts', () => {
       'GET /salon/clients',
       'GET /salon/plan',
       'POST /kit-leads',
-      'POST /alexa/skill',
       'GET /health',
     ])
       expect(keys, k).toContain(k);

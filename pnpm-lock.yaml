@@ -47,9 +47,6 @@ importers:
 
   apps/api:
     dependencies:
-      '@boramarca/alexa':
-        specifier: workspace:*
-        version: link:../../packages/alexa
       '@boramarca/ia':
         specifier: workspace:*
         version: link:../../packages/ia
@@ -326,28 +323,6 @@ importers:
       tailwindcss:
         specifier: ^4.3.5
         version: 4.3.5
-
-  packages/alexa:
-    dependencies:
-      '@boramarca/shared':
-        specifier: workspace:*
-        version: link:../shared
-      ask-sdk-core:
-        specifier: ^2.14.0
-        version: 2.14.0(ask-sdk-model@1.86.0)
-      ask-sdk-model:
-        specifier: ^1.86.0
-        version: 1.86.0
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
-    devDependencies:
-      '@types/node-forge':
-        specifier: ^1.3.14
-        version: 1.3.14
-      node-forge:
-        specifier: 1.4.3
-        version: 1.4.3
 
   packages/ia:
     dependencies:
@@ -3691,17 +3666,6 @@ packages:
 
   asap@2.0.6:
     resolution: {integrity: sha512-BSHWgDSAiKs50o2Re8ppvp3seVHXSRM44cdSsT9FfNEUUZLOGWVCsiWaRPWM1Znn+mqZ1OfVZ3z3DWEzSp7hRA==}
-
-  ask-sdk-core@2.14.0:
-    resolution: {integrity: sha512-G2yEKbY+XYTFzJXGRpsg7xJHqqgBcgnKEgklXUMRWRFv10gwHgtWDLLlBV6h4IdysTx782rCVJK/UcHcaGbEpA==}
-    peerDependencies:
-      ask-sdk-model: ^1.29.0
-
-  ask-sdk-model@1.86.0:
-    resolution: {integrity: sha512-JmC5mypPBz5Q1Yx1WyeAr2Q/z2Cjm98EjLjTlYAolXF4gokU7fDDjeOAyAD5dkyHjyGLeCEvlC0MJYWFwc84dw==}
-
-  ask-sdk-runtime@2.14.0:
-    resolution: {integrity: sha512-a96pPs1RU3GgXBHplqAVqh2uxEuSYjTD5+XSbHsf6Fz4KhHpgaxJogOIIybjA6O/d1B9sG+6bjHJGzxBJEcccA==}
 
   asn1.js@5.4.1:
     resolution: {integrity: sha512-+I//4cYPccV8LdmBLiX8CYvf9Sp3vQsrqu2QNXRcrbiWvcx/UdlFiqUJJzxRQxgsZmvhXhn4cSKeSmoFjVdupA==}
@@ -10987,15 +10951,6 @@ snapshots:
   argparse@2.0.1: {}
 
   asap@2.0.6: {}
-
-  ask-sdk-core@2.14.0(ask-sdk-model@1.86.0):
-    dependencies:
-      ask-sdk-model: 1.86.0
-      ask-sdk-runtime: 2.14.0
-
-  ask-sdk-model@1.86.0: {}
-
-  ask-sdk-runtime@2.14.0: {}
 
   asn1.js@5.4.1:
     dependencies:

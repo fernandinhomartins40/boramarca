@@ -274,7 +274,11 @@ export function mailTemplates(ctx: MailContext) {
     },
 
     /** (e) 6-digit code: free sign-up or login by e-mail (works without SMS). */
-    accessCode: (v: { code: string; ttlMinutes: number; purpose: 'signup' | 'login' | 'password' }) =>
+    accessCode: (v: {
+      code: string;
+      ttlMinutes: number;
+      purpose: 'signup' | 'login' | 'password';
+    }) =>
       render(ctx, {
         subject: `${v.code} é o seu código do Bora Marca`,
         preheader: `Digite ${v.code} no Bora Marca. Vale por ${v.ttlMinutes} minutos.`,

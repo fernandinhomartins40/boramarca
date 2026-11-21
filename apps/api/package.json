@@ -16,7 +16,6 @@
     "email:preview": "tsx scripts/email-preview.ts"
   },
   "dependencies": {
-    "@boramarca/alexa": "workspace:*",
     "@boramarca/ia": "workspace:*",
     "@boramarca/shared": "workspace:*",
     "@boramarca/whatsapp": "workspace:*",

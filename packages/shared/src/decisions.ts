@@ -10,7 +10,14 @@ export type DecisionType = z.infer<typeof DecisionType>;
 export const DecisionStatus = z.enum(['pending', 'resolved', 'expired']);
 export type DecisionStatus = z.infer<typeof DecisionStatus>;
 
-export const DecisionVia = z.enum(['voice', 'notification', 'app', 'alexa', 'timeout']);
+export const DecisionVia = z.enum([
+  'voice',
+  'notification',
+  'app',
+  'alexa',
+  'timeout',
+  'assistant',
+]);
 export type DecisionVia = z.infer<typeof DecisionVia>;
 
 /** Channels a human can answer through (`timeout` is set only by the system). */
@@ -64,7 +71,9 @@ export const DECISION_VIA_LABELS: Record<DecisionVia, string> = {
   voice: 'Você, por voz',
   notification: 'Você, na notificação',
   app: 'Você, no app',
+  /** Old answers only (the Alexa skill was removed). */
   alexa: 'Você, pela Alexa',
+  assistant: 'Você, pelo assistente de voz',
   timeout: 'Expirou — IA avisou o cliente',
 };
 
@@ -78,7 +87,7 @@ export type DecisionListQuery = z.infer<typeof DecisionListQuery>;
 export const DecisionListResponse = z.object({ items: z.array(DecisionView) });
 export type DecisionListResponse = z.infer<typeof DecisionListResponse>;
 
-// ---- POST /decisions/:id/answer — the single entry point for voice, notification, app and Alexa
+// ---- POST /decisions/:id/answer — the single entry point for voice, notification, app and the voice assistant
 export const DecisionAnswerBody = z.union([
   z.object({ optionId: z.string().min(1), via: AnswerVia }),
   /** Free text ("pode, mas marca daqui 15 minutos") is turned into an action by the AI. */

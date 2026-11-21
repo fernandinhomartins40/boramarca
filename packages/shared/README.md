@@ -30,7 +30,6 @@ Metro.
 | `devices.ts`       | `Device`, registro de push, ids do canal/categoria de notificação                                                                               |
 | `salon-panel.ts`   | `/salon/day`, `/salon/reports`, `/salon/team`, `/salon/clients`, `/salon/plan`                                                                  |
 | `leads.ts`         | `Lead` (com campo-armadilha `website`), `KitLead`                                                                                               |
-| `alexa.ts`         | envelope da requisição/resposta da skill, `AlexaSettings`                                                                                       |
 | `realtime.ts`      | `RealtimeEvent` (união discriminada por `type`), `RealtimeQuery`                                                                                |
 | `routes.ts`        | `routes`: cada rota da seção 9 com método, caminho, auth e schemas; `listRoutes()`                                                              |
 | `theme.ts`         | tokens visuais (abaixo) e utilitários de contraste WCAG                                                                                         |

@@ -47,6 +47,8 @@ done
 [ "$ok" = 1 ] || { echo "ERRO: não foi possível baixar as imagens"; exit 1; }
 
 echo "=== Subindo (o serviço migrate aplica as migrações antes da API) ==="
+# Public image from another GHCR owner: pulled without our login (it is refused with it).
+[ -n "$(docker images -q ghcr.io/speaches-ai/speaches:0.8.3-cpu)" ] || DOCKER_CONFIG="$(mktemp -d)" docker pull -q ghcr.io/speaches-ai/speaches:0.8.3-cpu
 $C up -d --no-build --remove-orphans
 
 echo "=== Healthcheck ==="

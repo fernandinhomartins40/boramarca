@@ -70,15 +70,13 @@ export async function connectedPro(
         set: { updatedAt: new Date() },
       })
       .returning();
-    await app.db
-      .insert(messages)
-      .values({
-        conversationId: conv!.id,
-        direction: 'in',
-        author: 'client',
-        kind: 'text',
-        text: 'oi',
-      });
+    await app.db.insert(messages).values({
+      conversationId: conv!.id,
+      direction: 'in',
+      author: 'client',
+      kind: 'text',
+      text: 'oi',
+    });
   };
   return { ...pro, token, call, instance, receive, sentTo, addClient, wrote };
 }

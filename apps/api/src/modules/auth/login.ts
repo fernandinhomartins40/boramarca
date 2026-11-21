@@ -26,7 +26,7 @@ async function pendingPurpose(app: FastifyInstance, phone: string): Promise<OtpP
 
 /**
  * Phone + code → the professional. `createAccount`: first login creates a salon of one (the app);
- * otherwise (Alexa linking) an unknown phone is 404. The review account is (re)created here.
+ * otherwise an unknown phone is 404. The review account is (re)created here.
  */
 export async function verifyLogin(
   app: FastifyInstance,

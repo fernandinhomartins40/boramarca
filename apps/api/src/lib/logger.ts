@@ -1,6 +1,6 @@
 // Structured logs without personal data (plan section 16): phones, message text, codes and tokens
 // are censored wherever they appear (top level or one level down), and request URLs lose their
-// query string (/realtime?token=, /whatsapp/pairing-code?phone=, /alexa/oauth/authorize?state=).
+// query string (/realtime?token=, /whatsapp/pairing-code?phone=).
 import type { FastifyServerOptions } from 'fastify';
 import { stdSerializers } from 'pino';
 

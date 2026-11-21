@@ -9,12 +9,12 @@ export function createNotifier(core: Pick<Core, 'db' | 'push' | 'log'>) {
   return async function notify(professionalId: string, kind: string, message: PushMessage) {
     try {
       const rows = await core.db
-        .select({ token: devices.pushToken })
+        .select({ token: devices.pushToken, platform: devices.platform })
         .from(devices)
         .where(eq(devices.professionalId, professionalId));
       const tokens = rows.map((r) => r.token);
       if (tokens.length > 0) {
-        const { invalidTokens } = await core.push.send(tokens, message);
+        const { invalidTokens } = await core.push.send(rows, message);
         if (invalidTokens.length)
           await core.db.delete(devices).where(inArray(devices.pushToken, invalidTokens));
       }

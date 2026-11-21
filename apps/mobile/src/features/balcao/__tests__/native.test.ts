@@ -5,10 +5,12 @@ import { NativeSpeechToText, type RecognitionModule } from '../native/speechToTe
 import { HoldableWakeWord, PorcupineWakeWord, isWakePhrase } from '../native/wakeWord';
 
 describe('isWakePhrase (setup test without Porcupine)', () => {
-  it.each(['Ei, Bora Marca', 'ei bora marca!', 'Hey Bora Marca', 'Éi, Bora Marca, quem é o próximo?'])(
-    'accepts %s',
-    (text) => expect(isWakePhrase(text)).toBe(true),
-  );
+  it.each([
+    'Ei, Bora Marca',
+    'ei bora marca!',
+    'Hey Bora Marca',
+    'Éi, Bora Marca, quem é o próximo?',
+  ])('accepts %s', (text) => expect(isWakePhrase(text)).toBe(true));
   it.each([
     'bora marcar pra semana que vem?',
     'Bora marca então',
@@ -110,11 +112,16 @@ function fakeRecognition(granted = true) {
     addListener: jest.fn((event: string, fn: (e: unknown) => void) => {
       listeners.set(event, [...(listeners.get(event) ?? []), fn]);
       return {
-        remove: () => listeners.set(event, (listeners.get(event) ?? []).filter((f) => f !== fn)),
+        remove: () =>
+          listeners.set(
+            event,
+            (listeners.get(event) ?? []).filter((f) => f !== fn),
+          ),
       };
     }),
   };
-  const emit = (event: string, e: unknown = null) => (listeners.get(event) ?? []).forEach((f) => f(e));
+  const emit = (event: string, e: unknown = null) =>
+    (listeners.get(event) ?? []).forEach((f) => f(e));
   const count = () => [...listeners.values()].reduce((n, l) => n + l.length, 0);
   return { module: module as unknown as RecognitionModule, raw: module, emit, count };
 }
@@ -188,7 +195,10 @@ function sessionDeps(over: Partial<SessionDeps> = {}) {
   const deps: SessionDeps = {
     service,
     wake,
-    summary: jest.fn(async (moment) => ({ moment, speech: moment === 'open' ? 'Bom dia!' : 'Até amanhã!' })),
+    summary: jest.fn(async (moment) => ({
+      moment,
+      speech: moment === 'open' ? 'Bom dia!' : 'Até amanhã!',
+    })),
     say: jest.fn(async () => {}),
     setActive: jest.fn(),
     notify: jest.fn(),
@@ -203,7 +213,11 @@ describe('createBalcaoSession', () => {
     const { deps, service } = sessionDeps();
     const session = createBalcaoSession(deps);
     await session.open();
-    expect(service.start).toHaveBeenCalledWith('Bora Marca está ouvindo', expect.any(String), 'Pausar');
+    expect(service.start).toHaveBeenCalledWith(
+      'Bora Marca está ouvindo',
+      expect.any(String),
+      'Pausar',
+    );
     expect(deps.setActive).toHaveBeenCalledWith(true);
     expect(deps.say).toHaveBeenCalledWith('Bom dia!');
     expect(session.running).toBe(true);

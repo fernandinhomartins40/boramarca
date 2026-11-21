@@ -12,11 +12,6 @@ const MICROPHONE_TEXT =
 const SPEECH_TEXT =
   'O Bora Marca transforma o que você fala em texto para entender seus pedidos e responder decisões por voz no Modo Balcão, e para ditar mensagens nas conversas.';
 
-// Filled by a person after `eas init` (docs/PENDENCIAS-HUMANAS.md, item 5): paste it here or set EAS_PROJECT_ID
-// (GitHub variable for apps-nativos.yml). Not a secret. Without it the app does not register for push
-// (src/lib/api/push.ts) and `eas build` asks to link the project.
-const EAS_PROJECT_ID: string | undefined = process.env.EAS_PROJECT_ID || undefined;
-
 // EAS sets EAS_BUILD_PROFILE in the cloud (eas.json profile name). Locally: set it by hand.
 const PRODUCTION = process.env.EAS_BUILD_PROFILE === 'production';
 
@@ -207,7 +202,6 @@ const config: ExpoConfig = {
     './plugins/withWindowsCmake.cjs',
     './plugins/withReleaseSigning.cjs',
   ],
-  ...(EAS_PROJECT_ID ? { extra: { eas: { projectId: EAS_PROJECT_ID } } } : {}),
   experiments: {
     typedRoutes: true,
   },

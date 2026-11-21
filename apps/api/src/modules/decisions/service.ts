@@ -216,7 +216,7 @@ export function createDecisions(core: Core, deps: { outbox: Outbox; notify: Noti
     await publishConversation(db, bus, pid, conversationId);
   }
 
-  /** POST /decisions/:id/answer — voice, notification, app and Alexa all come here. */
+  /** POST /decisions/:id/answer — voice, notification, app and the assistant all come here. */
   async function answer(
     professionalId: string,
     id: string,
@@ -443,7 +443,7 @@ export function createDecisions(core: Core, deps: { outbox: Outbox; notify: Noti
     handleExpire,
     expireConflicting,
     process,
-    /** Extension point (Alexa/Voice Monkey announcement, agent C4). Returns unsubscribe. */
+    /** Extension point (announcements). Returns unsubscribe. */
     onCreated(fn: (d: DecisionView) => unknown) {
       createdHooks.add(fn);
       return () => createdHooks.delete(fn);

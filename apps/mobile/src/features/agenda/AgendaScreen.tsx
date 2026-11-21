@@ -87,7 +87,10 @@ export function AgendaScreen() {
     [reloadDay, reloadDecisions],
   );
   useRefreshOnFocus(refresh);
-  useRealtime(['appointment.changed', 'decision.created', 'decision.resolved'], () => void refresh());
+  useRealtime(
+    ['appointment.changed', 'decision.created', 'decision.resolved'],
+    () => void refresh(),
+  );
   useEffect(() => {
     const timer = setInterval(() => void refresh(), AGENDA_REFRESH_MS);
     return () => clearInterval(timer);

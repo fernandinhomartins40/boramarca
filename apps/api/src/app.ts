@@ -13,7 +13,6 @@ import {
   serializerCompiler,
   validatorCompiler,
 } from 'fastify-type-provider-zod';
-import type { RequestVerifier } from '@boramarca/alexa';
 import { API_PREFIX } from '@boramarca/shared';
 import type { Config } from './config';
 import { AppError, registerErrorHandler } from './lib/errors';
@@ -29,18 +28,6 @@ const here = dirname(fileURLToPath(import.meta.url));
 export interface AppOverrides extends MessagingOverrides {
   otpSender?: OtpSender;
   now?: () => Date;
-  /** Alexa request verifier (tests: own CA and clock). Default: Amazon's real checks. */
-  alexaVerifier?: RequestVerifier;
-  /** HTTP used by the Voice Monkey client (tests: simulated). */
-  voiceMonkeyFetch?: typeof fetch;
-  /** Skill budget for the API calls (default 6 s; tests on a loaded machine use more). */
-  alexaTimeoutMs?: number;
-}
-
-declare module 'fastify' {
-  interface FastifyInstance {
-    alexaOverrides: Pick<AppOverrides, 'alexaVerifier' | 'voiceMonkeyFetch' | 'alexaTimeoutMs'>;
-  }
 }
 
 /** Swagger UI at /v1/docs and the spec at /v1/openapi.json (generated from @boramarca/shared). */
@@ -92,11 +79,6 @@ export async function buildApp(config: Config, overrides: AppOverrides = {}) {
       }),
   });
   await app.register(messaging, { overrides });
-  app.decorate('alexaOverrides', {
-    alexaVerifier: overrides.alexaVerifier,
-    voiceMonkeyFetch: overrides.voiceMonkeyFetch,
-    alexaTimeoutMs: overrides.alexaTimeoutMs,
-  });
   await app.register(websocket);
   // B7: the API description is for development; production does not publish it.
   if (config.NODE_ENV !== 'production') await registerDocs(app);

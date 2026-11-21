@@ -47,7 +47,7 @@ export default function ExcluirContaPage() {
               A conexão com o WhatsApp: a sessão é desconectada e apagada. Lembretes e mensagens
               agendadas são cancelados.
             </li>
-            <li>Aparelhos cadastrados para notificação e o vínculo com a Alexa.</li>
+            <li>Aparelhos cadastrados para notificação e os assistentes de voz conectados.</li>
           </ul>
 
           <h2>O que é mantido</h2>

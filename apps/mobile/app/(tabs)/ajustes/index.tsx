@@ -166,9 +166,9 @@ export default function AjustesScreen() {
         />
         <ListItem
           icon={Speaker}
-          title="Alexa"
-          subtitle="Vínculo da conta e avisos em voz alta"
-          onPress={() => router.push('/ajustes/alexa')}
+          title="Assistente de voz"
+          subtitle="Aparelho que avisa e responde em voz alta"
+          onPress={() => router.push('/ajustes/assistente')}
         />
       </Section>
 

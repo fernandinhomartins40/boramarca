@@ -27,7 +27,8 @@ interface WakeWordFiles {
 
 /** Written by plugins/withWakeWord.cjs when the .ppn/.pv files were bundled for this platform. */
 function wakeWordFiles(): WakeWordFiles | null {
-  const all = Constants.expoConfig?.extra?.wakeWord as Record<string, WakeWordFiles | false> | undefined;
+  const all = Constants.expoConfig?.extra?.wakeWord as
+    Record<string, WakeWordFiles | false> | undefined;
   const files = all?.[Platform.OS];
   return files && typeof files === 'object' ? files : null;
 }
@@ -83,7 +84,9 @@ function setup(): BalcaoSession {
       wakeWord,
       ...(recognition ? { speechToText: new NativeSpeechToText(recognition, wakeWord) } : {}),
       // shortcut: media volume only on Android (iOS has no module yet); null keeps the warning off
-      ...(androidService ? { volume: { getVolume: async () => androidService.getMediaVolume() } } : {}),
+      ...(androidService
+        ? { volume: { getVolume: async () => androidService.getMediaVolume() } }
+        : {}),
     });
   }
 

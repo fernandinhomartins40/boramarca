@@ -1,6 +1,7 @@
 export * from './common';
 export * from './audit';
 export * from './ai';
+export * from './assistant';
 export * from './salon';
 export * from './auth';
 export * from './account';
@@ -18,7 +19,6 @@ export * from './devices';
 export * from './salon-panel';
 export * from './leads';
 export * from './email';
-export * from './alexa';
 export * from './realtime';
 export * from './billing';
 export * from './signup';

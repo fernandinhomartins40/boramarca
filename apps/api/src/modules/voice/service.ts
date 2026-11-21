@@ -1,4 +1,4 @@
-// The voice command behind POST /voice/command and the Alexa skill (same function, plan section 14).
+// The voice command behind POST /voice/command and the voice assistant device (modules/assistant).
 import { and, asc, eq, gt } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import {
@@ -7,7 +7,7 @@ import {
   type LlmClient,
   type VoiceDaySummary,
 } from '@boramarca/ia';
-import type { VoiceCommandBody, VoiceCommandResponse } from '@boramarca/shared';
+import type { AnswerVia, VoiceCommandBody, VoiceCommandResponse } from '@boramarca/shared';
 import { clients, conversations, services } from '../../db/schema';
 import { loadPro } from '../../lib/core';
 import { todayIn } from '../../lib/time';
@@ -49,16 +49,17 @@ export function createVoice(app: FastifyInstance) {
     };
   }
 
-  /** `signal` (Alexa's 8 s budget) is passed down to the AI call, which then stops. */
+  /** `signal` (a caller's time budget) is passed down to the AI call, which then stops. */
   async function command(
     pid: string,
     body: VoiceCommandBody,
     signal?: AbortSignal,
+    via: AnswerVia = 'voice',
   ): Promise<VoiceCommandResponse> {
     if (body.decisionId) {
       const r = await app.messaging.decisions.answer(pid, body.decisionId, {
         text: body.text,
-        via: 'voice',
+        via,
       });
       return {
         intent: 'answer_decision' as const,

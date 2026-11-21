@@ -127,7 +127,10 @@ describe('Velomail transport', () => {
       tracking_enabled: false,
     });
     // A "Name <address>" MAIL_FROM still sends the bare address (Velomail rejects the other form).
-    const named = testConfig({ VELOMAIL_API_KEY: 'chave', MAIL_FROM: 'Bora Marca <oi@boramarca.com.br>' });
+    const named = testConfig({
+      VELOMAIL_API_KEY: 'chave',
+      MAIL_FROM: 'Bora Marca <oi@boramarca.com.br>',
+    });
     await velomailTransport(named, log, fetchImpl).deliver(mail);
     expect(JSON.parse(String(fetchImpl.mock.calls[1]![1]!.body)).from).toBe('oi@boramarca.com.br');
     fetchImpl.mockResolvedValueOnce(new Response('quota', { status: 429 }));

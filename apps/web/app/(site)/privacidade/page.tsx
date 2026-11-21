@@ -21,8 +21,8 @@ export default function PrivacidadePage() {
         <p>
           Esta política explica como o app e o site <strong>Bora Marca</strong> tratam dados
           pessoais, de acordo com a Lei Geral de Proteção de Dados (LGPD, Lei 13.709/2018). Ela vale
-          para o app no Android e no iPhone, para o painel web, para a skill da Alexa e para o site
-          boramarca.com.br.
+          para o app no Android e no iPhone, para o painel web, para o assistente de voz e para o
+          site boramarca.com.br.
         </p>
       }
     >
@@ -130,7 +130,7 @@ export default function PrivacidadePage() {
         contar um sintoma, a IA não comenta e deixa o assunto para o profissional.
       </p>
 
-      <h2>5. Voz, microfone e Alexa</h2>
+      <h2>5. Voz, microfone e assistente de voz</h2>
       <ul>
         <li>
           <strong>Modo Balcão:</strong> o microfone só é usado depois que você dá a permissão e liga
@@ -146,13 +146,15 @@ export default function PrivacidadePage() {
           aberto e a tela acesa.
         </li>
         <li>
-          <strong>Áudios do WhatsApp:</strong> os áudios que os clientes mandam são enviados a um
-          provedor de transcrição para virar texto, e a transcrição fica guardada junto da mensagem.
+          <strong>Áudios do WhatsApp:</strong> os áudios que os clientes mandam viram texto no nosso
+          próprio servidor, sem passar por outra empresa, e a transcrição fica guardada junto da
+          mensagem.
         </li>
         <li>
-          <strong>Alexa:</strong> se você ligar a integração, a Amazon recebe o que você fala com a
-          skill, conforme a política da Amazon, e os anúncios de pedidos são enviados pelo serviço
-          Voice Monkey. A integração vem desligada e pode ser desfeita a qualquer momento.
+          <strong>Assistente de voz (aparelho do balcão):</strong> só funciona depois que você o
+          conecta pela sua conta. Ele grava o que você fala apenas depois do botão ou da palavra de
+          ativação e envia esse trecho ao nosso servidor, que transforma em texto e responde. O
+          áudio não fica guardado. Desconectar o aparelho no app corta o acesso dele na hora.
         </li>
       </ul>
 
@@ -171,27 +173,20 @@ export default function PrivacidadePage() {
       <p>Compartilhamos dados só com prestadores necessários para o serviço funcionar:</p>
       <ul>
         <li>
-          <strong>Provedores de IA:</strong> hoje DeepSeek (China) como principal e Qwen, da Alibaba
-          Cloud (Singapura), como reserva. Recebem o contexto mínimo descrito na seção 4. O provedor
-          é configurável; para contas de saúde recomendamos e podemos usar um provedor hospedado
-          fora da China.
+          <strong>Provedores de IA:</strong> hoje a fusai (Brasil), plataforma de IA do mesmo grupo,
+          que encaminha ao DeepSeek (China). Recebem o contexto mínimo descrito na seção 4. O
+          provedor é configurável; para contas de saúde recomendamos e podemos usar um provedor
+          hospedado fora da China.
         </li>
         <li>
-          <strong>Transcrição de áudio:</strong> Groq (Estados Unidos), que recebe o áudio das
-          mensagens de voz dos clientes.
-        </li>
-        <li>
-          <strong>Notificações:</strong> Expo (Estados Unidos), que repassa as notificações do app,
-          e Google (Firebase Cloud Messaging) e Apple (Apple Push Notification service), que as
-          entregam ao aparelho. Recebem o token do aparelho e o texto da notificação; em contas de
-          saúde, a notificação de mensagem nova leva só o nome do cliente, sem o texto.
+          <strong>Notificações:</strong> Google (Firebase Cloud Messaging) e Apple (Apple Push
+          Notification service), que as entregam ao aparelho. Recebem o token do aparelho e o texto
+          da notificação; em contas de saúde, a notificação de mensagem nova leva só o nome do
+          cliente, sem o texto.
         </li>
         <li>
           <strong>Envio do código de acesso:</strong> o provedor de SMS que entrega o código ao seu
           celular.
-        </li>
-        <li>
-          <strong>Alexa:</strong> Amazon e Voice Monkey, só se você ligar a integração.
         </li>
         <li>
           <strong>Hospedagem:</strong> o provedor de servidores onde ficam o banco de dados e a API.
@@ -234,11 +229,11 @@ export default function PrivacidadePage() {
 
       <h2 id="exclusao">10. Como excluir sua conta</h2>
       <p>
-        Você pode excluir a conta a qualquer momento no app (Ajustes → Conta → Excluir conta) ou, sem o app,
-        na página <Link href="/excluir-conta">Excluir conta</Link>. A exclusão exige um código
-        enviado ao seu celular, desconecta e apaga a sessão do WhatsApp, cancela lembretes e apaga
-        seus dados e os dos seus clientes: cadastro, agenda, conversas, mensagens, transcrições e
-        lista de espera. Fica só o registro mínimo descrito na seção 9.
+        Você pode excluir a conta a qualquer momento no app (Ajustes → Conta → Excluir conta) ou,
+        sem o app, na página <Link href="/excluir-conta">Excluir conta</Link>. A exclusão exige um
+        código enviado ao seu celular, desconecta e apaga a sessão do WhatsApp, cancela lembretes e
+        apaga seus dados e os dos seus clientes: cadastro, agenda, conversas, mensagens,
+        transcrições e lista de espera. Fica só o registro mínimo descrito na seção 9.
       </p>
 
       <h2>11. Seus direitos</h2>
@@ -250,8 +245,8 @@ export default function PrivacidadePage() {
         <li>portabilidade dos dados;</li>
         <li>eliminação dos dados e informação sobre com quem eles foram compartilhados;</li>
         <li>
-          revogação do consentimento, como a permissão do microfone ou a integração com a Alexa
-          (desvincular a Alexa apaga na hora o acesso dela à sua conta);
+          revogação do consentimento, como a permissão do microfone ou o assistente de voz
+          (desconectar o aparelho apaga na hora o acesso dele à sua conta);
         </li>
         <li>revisão de decisões tomadas só com base em tratamento automatizado.</li>
       </ul>

@@ -12,7 +12,7 @@
 #            ANDROID_GOOGLE_SERVICES_JSON (push), PLAY_SERVICE_ACCOUNT_JSON (envio à Play)
 #   iOS:     APPLE_TEAM_ID, IOS_DIST_CERT_P12_BASE64, IOS_DIST_CERT_PASSWORD, IOS_PROFILE_BASE64,
 #            ASC_API_KEY_ID, ASC_API_ISSUER_ID, ASC_API_KEY_P8
-#   Ambos:   EAS_PROJECT_ID (aba Variables, não é segredo: id do projeto Expo, usado pelo push)
+#   Push: sem Expo — o app manda o token nativo (FCM/APNs) e a API envia direto (FCM_SERVICE_ACCOUNT_JSON, APNS_* na VPS)
 name: Apps nativos
 
 on:
@@ -55,7 +55,6 @@ env:
   EXPO_PUBLIC_SITE_URL: https://boramarca.com.br
   # Login code by SMS through Firebase (project rapidinho-entrega) when the API answers provider "firebase"
   EXPO_PUBLIC_FIREBASE_AUTH: "true"
-  EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
   EXPO_NO_TELEMETRY: 1
 
 jobs:
