@@ -330,7 +330,7 @@ Os textos de privacidade e de termos saem como rascunhos completos. O aviso de "
 
 ### Painel do dono — `app/painel`
 
-Segue o prompt 11 e as referências `12` a `16`: Hoje (agenda em colunas por profissional, visões Dia e Semana, arrastar para remarcar, lateral com decisões pendentes que podem ser respondidas ali), Resultados (com o número de horários recuperados em destaque), Equipe, Clientes (busca, filtro de sumidos e exportação CSV) e Plano (plano atual, uso e interesse no Kit Balcão). Login pelo código por telefone, restrito a `role = owner`. Não há histórico de cobranças nem card de atendimento telefônico.
+Segue o prompt 11 e as referências `12` a `16`: Hoje (agenda em colunas por profissional, visões Dia e Semana, arrastar para remarcar, lateral com decisões pendentes que podem ser respondidas ali), Resultados (com o número de horários recuperados em destaque), Equipe, Clientes (busca, filtro de sumidos e exportação CSV) e Plano (plano atual, uso e interesse no Kit Balcão). Login por e-mail e senha na web (o app continua com SMS), restrito a `role = owner`. Não há histórico de cobranças nem card de atendimento telefônico.
 
 ## 13. Publicação nas lojas
 
@@ -349,7 +349,11 @@ Pasta `apps/mobile/store/`, com tudo o que o dono precisa copiar para os console
 
 Os textos de loja só anunciam o que o build faz. O ícone e as artes de destaque vêm de `Bora-Marca-Kit/04-lojas/`. Conferir nas páginas oficiais do Google Play e da App Store os limites de caracteres, os tamanhos de captura e as exigências vigentes antes de fechar os arquivos.
 
-## 14. Alexa (`packages/alexa`)
+## 14. Alexa (`packages/alexa`) — substituída pelo assistente ESP32
+
+> 21/11/2026: a Alexa foi removida. No lugar, um aparelho próprio (ESP32-S3) em `firmware/assistente`,
+> com a API em `apps/api/src/modules/assistant` e a tela Ajustes › Assistente de voz no app. O texto
+> abaixo fica como histórico.
 
 - Handler da skill com o ASK SDK: intents para perguntar pela agenda e para responder a uma Decisão ("diga à Agenda que sim, para daqui 15 minutos"). O handler recebe por injeção as mesmas funções de voz e de decisão da API.
 - Modelo de interação em pt-BR e manifesto da skill em `packages/alexa/skill/`.

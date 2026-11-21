@@ -3,7 +3,7 @@
 Assistente de agenda para profissionais que trabalham com hora marcada (beleza, saúde, bem-estar,
 aulas). A IA lê as mensagens dos clientes no WhatsApp do profissional, responde o que é simples e
 pergunta ao profissional o que precisa da palavra dele, por notificação com Sim/Não, pelo Modo
-Balcão (voz, com as mãos ocupadas) ou pela Alexa. Toda mudança na agenda passa por um motor de
+Balcão (voz, com as mãos ocupadas) ou pelo assistente de voz do balcão (ESP32). Toda mudança na agenda passa por um motor de
 regras; a IA nunca escreve no banco sozinha. Inclui lembretes, lista de espera automática, painel
 web do dono e site público com as páginas legais.
 
@@ -33,18 +33,18 @@ WhatsApp e testes em aparelho, revisão jurídica e publicação. Tudo em ordem,
 
 ## Estrutura
 
-| Pasta               | Pacote                | O que é                                                                            |
-| ------------------- | --------------------- | ---------------------------------------------------------------------------------- |
-| `apps/api`          | `@boramarca/api`      | Fastify + Drizzle (Postgres) + Redis/BullMQ. Único dono do banco e das regras      |
-| `apps/mobile`       | `@boramarca/mobile`   | Expo SDK 58 (dev build) + expo-router, Android e iOS; material de loja em `store/` |
-| `apps/web`          | `@boramarca/web`      | Next.js 16 (App Router) + Tailwind 4: site em `app/(site)`, painel em `app/painel` |
-| `packages/shared`   | `@boramarca/shared`   | Contratos Zod, rotas, eventos, ferramentas da IA e tokens visuais                  |
-| `packages/whatsapp` | `@boramarca/whatsapp` | Gateway (Evolution / falso) e guarda de envio                                      |
-| `packages/ia`       | `@boramarca/ia`       | Cliente LLM, prompts, transcrição e avaliação (`pnpm eval`)                        |
-| `packages/alexa`    | `@boramarca/alexa`    | Skill da Alexa e Voice Monkey                                                      |
-| `infra/`            |                       | Compose de desenvolvimento e de produção (Caddy), Dockerfiles da API e do site     |
-| `scripts/`          |                       | `verificar-fluxo.mjs`: fluxo de exemplo de ponta a ponta pela API                  |
-| `Bora-Marca-Kit/`   |                       | Kit de marca (somente leitura)                                                     |
+| Pasta                 | Pacote                | O que é                                                                            |
+| --------------------- | --------------------- | ---------------------------------------------------------------------------------- |
+| `apps/api`            | `@boramarca/api`      | Fastify + Drizzle (Postgres) + Redis/BullMQ. Único dono do banco e das regras      |
+| `apps/mobile`         | `@boramarca/mobile`   | Expo SDK 58 (dev build) + expo-router, Android e iOS; material de loja em `store/` |
+| `apps/web`            | `@boramarca/web`      | Next.js 16 (App Router) + Tailwind 4: site em `app/(site)`, painel em `app/painel` |
+| `packages/shared`     | `@boramarca/shared`   | Contratos Zod, rotas, eventos, ferramentas da IA e tokens visuais                  |
+| `packages/whatsapp`   | `@boramarca/whatsapp` | Gateway (Evolution / falso) e guarda de envio                                      |
+| `packages/ia`         | `@boramarca/ia`       | Cliente LLM, prompts, transcrição e avaliação (`pnpm eval`)                        |
+| `firmware/assistente` | —                     | Firmware do assistente de voz (ESP32-S3, PlatformIO)                               |
+| `infra/`              |                       | Compose de desenvolvimento e de produção (Caddy), Dockerfiles da API e do site     |
+| `scripts/`            |                       | `verificar-fluxo.mjs`: fluxo de exemplo de ponta a ponta pela API                  |
+| `Bora-Marca-Kit/`     |                       | Kit de marca (somente leitura)                                                     |
 
 ## Início rápido
 

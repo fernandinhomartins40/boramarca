@@ -220,7 +220,33 @@ Para subir de versão, leia o changelog, troque a tag nos dois arquivos, rode
 pareamento real e só então `dc up -d evolution`. As sessões ficam no volume `evolution_instances`
 e no banco `evolution`.
 
+## Transcrição e voz (serviço `whisper`)
+
+Contêiner `whisper` (speaches 0.8.3, CPU) no compose de produção: transcreve os áudios do WhatsApp e
+do assistente (`/v1/audio/transcriptions`) e gera a fala do assistente (`/v1/audio/speech`). Sem
+custo por uso; ~800 MB de RAM com os dois modelos carregados. A chave (`TRANSCRIBE_API_KEY` =
+`TTS_API_KEY`) só vale dentro da rede do Docker.
+
+Os modelos ficam no volume `whisper_models`. Baixe uma vez (ou depois de apagar o volume):
+
+```sh
+C="docker compose --env-file infra/.env.prod -f infra/docker-compose.prod.yml -f infra/docker-compose.vps.yml"
+for m in Systran/faster-whisper-small speaches-ai/piper-pt_BR-faber-medium; do
+  $C exec -T api node -e "fetch('http://whisper:8000/v1/models/$m',{method:'POST',headers:{authorization:'Bearer '+process.env.TRANSCRIBE_API_KEY}}).then(r=>r.text()).then(console.log)"
+done
+```
+
+A imagem é pública mas o GHCR a recusa com o login do deploy, então o `boramarca-deploy` a baixa
+sem login quando ela falta.
+
 ## Cópia de segurança e restauração do Postgres
+
+**Na VPS atual (ativo desde 21/11/2026):** `/opt/boramarca-backups/backup.sh` (cópia em
+`infra/vps/backup.sh`), cron do root `40 3 * * *`, arquivos `boramarca-AAAAMMDD-HHMM.dump` e
+`evolution-….dump` (`pg_dump -Fc`) em `/opt/boramarca-backups`, guardados 14 dias; registro em
+`backup.log`. Restaurar: `pg_restore -U boramarca -d <banco_vazio> arquivo.dump` dentro do
+contêiner `postgres`. O exemplo abaixo é o genérico.
+
 
 A política de privacidade promete cópias guardadas por **até 30 dias**. Salve as do banco
 `boramarca` (dados do produto) e do `evolution` (sessões do WhatsApp).

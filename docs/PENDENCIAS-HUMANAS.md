@@ -11,7 +11,7 @@ segurança, logs) estão em [`OPERACAO.md`](OPERACAO.md).
 
 Regras para todos os itens:
 
-- Chave e senha só no servidor (`infra/.env.prod`) ou nas variáveis do EAS. Nunca no git.
+- Chave e senha só no servidor (`infra/.env.prod`) ou nos segredos do GitHub Actions. Nunca no git.
 - Número de WhatsApp de teste é um chip secundário, nunca o de um cliente.
 - Não rode `pnpm db:seed` no banco de produção (ele grava dados de demonstração).
 
@@ -20,12 +20,12 @@ Regras para todos os itens:
 | #   | Pendência                                             | Tipo           | Depende de     | Destrava                         |
 | --- | ----------------------------------------------------- | -------------- | -------------- | -------------------------------- |
 | 1   | VPS, DNS e primeiro deploy                            | Servidor e DNS | —              | quase tudo                       |
-| 2   | Chaves da IA e da transcrição; `pnpm eval`            | Chave          | —              | IA respondendo; testes reais     |
+| 2   | IA (fusai) e transcrição na VPS — feito; falta `pnpm eval` | Chave | — | IA respondendo; testes reais |
 | 3   | SMS do login: SHA da Play no Firebase (após publicar) | Loja           | 15             | SMS no app da loja |
-| 4   | Contas Expo, Google Play e Apple Developer            | Conta          | —              | 5, 12, 13, 15                    |
-| 5   | EAS, `projectId` e push (Firebase e APNs)             | Conta e chave  | 4              | notificações reais, 11, 12, 15   |
+| 4   | Contas Google Play e Apple Developer — ativas (sem Expo) | Conta | — | 5, 12, 13, 15 |
+| 5   | Push direto: chave FCM (Firebase) e APNs (Apple) | Chave | 4 | notificações reais, 11, 12, 15 |
 | 6   | Conta de revisão das lojas (`REVIEW_PHONE`)           | Servidor       | 1              | 13, 15, 16                       |
-| 7   | Cópias de segurança e logs de 30 dias                 | Servidor       | 1              | cumprir a política de privacidade|
+| 7   | Cópia diária feita (14 dias); falta cópia externa e logs 30 dias | Servidor | 1 | cumprir a política de privacidade |
 | 8   | WhatsApp real: parear e testar de ponta a ponta       | Aparelho       | 2 (1 e 3 em parte) | confiança no produto          |
 | 9   | Revisão jurídica, encarregado e e-mail de suporte     | Jurídico       | —              | 15, lançamento para saúde        |
 | 10  | Picovoice e a palavra "Ei, Bora Marca"                | Chave          | —              | 11, 14                           |
@@ -34,15 +34,15 @@ Regras para todos os itens:
 | 13  | Capturas de loja (Android de novo e iPhone)           | Loja           | 6, 11, 12      | 15                               |
 | 14  | Vídeo do serviço de microfone (Google Play)           | Loja           | 10, 11         | 15                               |
 | 15  | Builds de loja, envio e formulários                   | Loja           | 1, 4, 5, 6, 9  | publicação                       |
-| 16  | Skill da Alexa e Voice Monkey                         | Conta e aparelho | 1, 6         | voz pela Alexa                   |
+| 16  | Assistente de voz ESP32: montar, gravar e testar | Aparelho | 1 | voz no balcão |
 | 17  | Repositório no GitHub e CI                            | Local          | —              | portão de qualidade automático   |
 | 18  | Apagar `C:\bm-clean`                                  | Local          | —              | —                                |
 | 19  | Cobrança: teste real no Asaas (chave e webhook feitos) | Conta          | 1              | confiança na cobrança            |
 
 Cobertura da lista "Só uma pessoa consegue fazer" (`docs/01-analise.md`): contas → 4; builds de
 loja e envio → 15; formulários e vídeo → 14 e 15; capturas do iPhone → 13; WhatsApp real → 8;
-chaves de IA, transcrição, Picovoice, Voice Monkey, Firebase e Apple → 2, 5, 10 e 16; Modo Balcão
-em Android e iPhone → 11 e 12; skill na Amazon → 16; VPS e DNS → 1; revisão jurídica → 9.
+chaves de IA, transcrição, Picovoice, Firebase e Apple → 2, 5 e 10; Modo Balcão
+em Android e iPhone → 11 e 12; assistente de voz → 16; VPS e DNS → 1; revisão jurídica → 9.
 
 ---
 
@@ -63,36 +63,19 @@ O que ainda é seu:
 **Conferir:** `https://api.boramarca.com.br/health` responde `{"status":"ok",...}` e
 `https://boramarca.com.br` abre a landing.
 
-## 2. Chaves da IA e da transcrição; rodar `pnpm eval`
+## 2. IA e transcrição — feito (21/11/2026)
 
-Sem as chaves, em produção a IA fica desligada e as mensagens só chegam ao app. Nomes e padrões em
-`packages/ia/.env.example`; no servidor, vão no `infra/.env.prod`; em desenvolvimento, no
-`apps/api/.env`.
+- **IA:** pela fusai (plataforma própria), projeto "Bora Marca", chave de servidor só no
+  `infra/.env.prod`. `LLM_PRIMARY_*` = `https://api.fusai.com.br/v1`, modelo `fuse/deepseek-chat`;
+  `LLM_FALLBACK_*` = mesma base, `fuse/auto`. Testado do contêiner da API: chamada de ferramenta ok.
+  O consumo sai do saldo da organização na fusai (painel: https://www.fusai.com.br/app).
+- **Transcrição (WhatsApp e assistente) e voz do assistente:** serviço `whisper` (speaches) no
+  próprio compose, sem custo por uso. Modelos `Systran/faster-whisper-small` e
+  `speaches-ai/piper-pt_BR-faber-medium`, baixados no volume `whisper_models` (`OPERACAO.md`,
+  "Transcrição e voz").
 
-1. **DeepSeek (principal):** conta em https://platform.deepseek.com, crédito pré-pago, **API keys**
-   → criar. `LLM_PRIMARY_BASE_URL=https://api.deepseek.com`, `LLM_PRIMARY_MODEL=deepseek-flash`,
-   `LLM_PRIMARY_API_KEY`.
-2. **Qwen (reserva):** conta em https://www.alibabacloud.com, ative o **Model Studio** na região
-   Singapore (ou US Virginia), anote o Workspace ID e crie a API key no mesmo workspace (só vale na
-   região dela). `LLM_FALLBACK_BASE_URL=https://<WorkspaceId>.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1`
-   (ou o domínio legado `https://dashscope-intl.aliyuncs.com/compatible-mode/v1`),
-   `LLM_FALLBACK_MODEL=qwen3.8-flash`, `LLM_FALLBACK_API_KEY`.
-3. **Groq (transcrição de áudio):** conta em https://console.groq.com, **API Keys** → criar.
-   `TRANSCRIBE_BASE_URL=https://api.groq.com/openai/v1`, `TRANSCRIBE_MODEL=whisper-large-v3-turbo`,
-   `TRANSCRIBE_API_KEY`.
-4. **Avaliação:** com as variáveis `LLM_PRIMARY_*` (e `LLM_FALLBACK_*`) exportadas no terminal, rode
-   `pnpm eval` na raiz. Sem chave o comando só diz "avaliação pulada" e sai com 0, então confira
-   que aparecem as linhas `OK`/`FALHA` dos 45 casos. Meta: 80% ou mais. Abaixo disso, ajuste
-   `packages/ia/src/prompts.ts` ou troque o modelo e rode de novo.
-5. **Contas de saúde:** DeepSeek processa na China e o Qwen de Singapura fora do Brasil. Para
-   psicologia, odontologia e fisioterapia a recomendação é um provedor nos EUA ou na UE (OpenAI,
-   OpenRouter com provedor dos EUA/UE, ou Qwen em Virginia; `packages/ia/README.md`, "Contas de
-   saúde"). A escolha final depende do item 9.
-
-**Conferir:** `pnpm eval` com 80%+; na API, uma mensagem de teste (item 8) recebe resposta da IA e
-um áudio vira texto.
-
-**Depende dele:** item 8 com IA, lançamento.
+Falta (pessoa ou próxima sessão): rodar `pnpm eval` com as variáveis da fusai e conferir 80%+; para
+contas de saúde, avaliar um modelo fora da China na fusai (item 9).
 
 ## 3. Provedor de SMS do código de login (Firebase Authentication) — ligado (17/11/2026)
 
@@ -118,43 +101,28 @@ O que ainda é seu:
 **Conferir:** `curl -s https://api.boramarca.com.br/v1/health` mostra `"firebaseAuth":true`; em
 https://boramarca.com.br/painel um celular real recebe o SMS e entra.
 
-## 4. Contas Expo, Google Play e Apple Developer
+## 4. Contas Google Play e Apple Developer — ativas
 
-Começar cedo: há verificação de identidade e prazos.
+As duas contas existem (confirmado em 21/11/2026). Não há conta Expo: os builds saem do GitHub
+Actions (`.github/workflows/apps-nativos.yml`, Mac do GitHub para o iOS), sem EAS.
 
-1. **Expo:** https://expo.dev/signup (crie a organização "boramarca" se houver equipe).
-2. **Google Play Console:** https://play.google.com/console/signup, US$ 25 uma vez. Prefira conta
-   de **organização** (pede D-U-N-S e site). Conta **pessoal** nova exige teste fechado com **12
-   testadores inscritos por 14 dias seguidos** antes da produção.
-3. **Apple Developer Program:** https://developer.apple.com/programs/enroll/, US$ 99 por ano;
-   organização pede D-U-N-S. Leva de 1 a alguns dias.
+## 5. Push: chave do Firebase (Android) e chave APNs (iPhone)
 
-**Conferir:** login nas três contas; a da Apple aparece como "Active".
+A API envia direto ao FCM e ao APNs (`apps/api/src/modules/devices/push.ts`), sem Expo. O app
+registra o token nativo do aparelho. Sem as chaves, as Decisões só aparecem com o app aberto.
 
-**Depende dele:** 5, 12, 13 (iPhone), 15.
+1. **Android:** Firebase console → projeto **boramarca-app** → Configurações do projeto → Contas de
+   serviço → **Gerar nova chave privada**. Cole o JSON inteiro, numa linha, entre aspas simples, em
+   `FCM_SERVICE_ACCOUNT_JSON` no `infra/.env.prod` e reinicie a API (`up -d api`).
+2. **iPhone:** developer.apple.com → Certificates, IDs & Profiles → **Keys** → + → "Apple Push
+   Notifications service (APNs)". Baixe o `.p8` (só uma vez). No `infra/.env.prod`: `APNS_KEY_P8`
+   (conteúdo do arquivo, quebras de linha como `\n`, entre aspas simples), `APNS_KEY_ID` e
+   `APNS_TEAM_ID`. No App ID `br.com.boramarca.app`, ligue a capability Push Notifications.
 
-## 5. EAS, `projectId` e push (Firebase e APNs)
-
-Sem `projectId` o app não registra o aparelho para push (fica silencioso) e as Decisões só aparecem
-com o app aberto.
-
-1. `npm i -g eas-cli`, `eas login` com a conta do produto, `cd apps/mobile && eas init`.
-2. Copie o `projectId` (UUID, não é segredo) para a constante `EAS_PROJECT_ID` em
-   `apps/mobile/app.config.ts` (o arquivo é dinâmico; o `eas init` não grava sozinho).
-3. **Android:** projeto no Firebase (https://console.firebase.google.com), app Android com o pacote
-   `br.com.boramarca.app`: já feito (projeto `boramarca-app`; `apps/mobile/google-services.json`
-   e `googleServicesFile` no `app.config.ts`, item 3). Falta `eas credentials` → Android → production → Google Service Account Key for FCM V1.
-4. **iOS:** `eas credentials` → iOS → production → Push Notifications → deixe o EAS criar a chave
-   APNs (login da conta Apple).
-5. Se o projeto Expo tiver "enhanced push security", gere um access token em expo.dev e ponha em
-   `EXPO_ACCESS_TOKEN` no `infra/.env.prod` (`PUSH_PROVIDER=expo` já é o padrão).
-
-**Conferir:** num build com `EXPO_PUBLIC_DATA_SOURCE=api`, permita notificações e reabra o app: a
-tabela `devices` ganha uma linha `ExponentPushToken[...]` ("Sair" remove). Uma Decisão nova chega
-como notificação com **Sim** e **Não** (canal `decisoes`), e responder pela notificação com o app
-fechado resolve a Decisão.
-
-**Depende dele:** 11, 12, 15.
+**Conferir:** com o app instalado (build da loja ou de teste), permita notificações e reabra: a
+tabela `devices` ganha uma linha com `platform` certo. Uma Decisão nova chega com **Sim** e **Não**
+e responder pela notificação resolve a Decisão. Não testado num aparelho ainda: se os botões não
+aparecerem, o formato da mensagem está em `push.ts` (o mesmo que o serviço da Expo usava).
 
 ## 6. Conta de revisão das lojas
 
@@ -164,7 +132,7 @@ fechado resolve a Decisão.
 2. Ponha em `REVIEW_PHONE` e `REVIEW_OTP` no `infra/.env.prod` e reinicie a API (`up -d api`, ver
    `OPERACAO.md`).
 3. Preencha os dois só na cópia de `apps/mobile/store/notas-para-revisao.md` que vai colada nos
-   consoles (Google Play, App Store e certificação da Alexa). Não versione os valores.
+   consoles (Google Play e App Store). Não versione os valores.
 
 **Conferir:** no app de produção, entrar com o número e o código abre "Espaço Demonstração
 (revisão)" com a agenda do dia e uma Decisão pendente; o WhatsApp simulado conecta sozinho 5 s
@@ -176,18 +144,15 @@ comercial de Brasília.
 
 ## 7. Cópias de segurança e logs de 30 dias
 
-A política de privacidade promete cópias de segurança e registros técnicos guardados por até 30
-dias. O job diário da API já apaga contatos do site com mais de 12 meses e o `audit_log` com mais de
-90 dias; o resto é do servidor.
+- **Cópia diária — feito (21/11/2026):** `/opt/boramarca-backups/backup.sh` (no repositório:
+  `infra/vps/backup.sh`), cron do root às 03:40, `pg_dump -Fc` dos bancos `boramarca` e `evolution`,
+  guarda 14 dias. Primeira cópia conferida.
 
-1. Agende a cópia diária do Postgres com rotação de 30 dias e cópia fora da VPS
-   (`OPERACAO.md`, "Cópia de segurança").
-2. Configure a retenção dos logs dos contêineres em 30 dias (`OPERACAO.md`, "Logs"). Hoje o compose
-   gira só por tamanho (5 × 10 MB por serviço), o que pode guardar mais de 30 dias com pouco tráfego.
-3. Teste uma restauração num banco descartável pelo menos uma vez.
+Falta:
 
-**Conferir:** `ls` na pasta das cópias mostra no máximo 30 arquivos; nenhum arquivo de log em
-`/var/lib/docker/containers/*/` com mais de 30 dias (`find ... -mtime +30` vazio).
+1. Uma cópia fora da VPS (hoje some se a VPS for perdida).
+2. Retenção dos logs dos contêineres em 30 dias (`OPERACAO.md`, "Logs"); hoje gira só por tamanho.
+3. Testar uma restauração num banco descartável (`pg_restore`).
 
 ## 8. WhatsApp real: parear e testar de ponta a ponta
 
@@ -241,7 +206,7 @@ completos. Um advogado precisa revisar antes do lançamento:
 1. **Contas de saúde** (dado sensível, art. 11 da LGPD): a decisão 2 da seção 5 de
    `docs/01-analise.md` e o provedor de IA dessas contas (item 2.5).
 2. **Transferência internacional** (art. 33): DeepSeek (China), Qwen/Alibaba Cloud (Singapura),
-   Groq e Expo (EUA). Firmar ou aceitar as cláusulas contratuais de cada provedor.
+   e os provedores de push Google e Apple (EUA). Firmar ou aceitar as cláusulas contratuais de cada provedor.
 3. **Prazos prometidos:** registros técnicos e cópias de segurança até 30 dias, contatos do site até
    12 meses, `audit_log` até 90 dias, registro de exclusão até 5 anos, resposta a titulares em 15
    dias, aviso de mudança de preço com 30 dias. Texto e operação (item 7) precisam bater.
@@ -362,6 +327,10 @@ resposta e tocar "Pausar". Suba no YouTube como **não listado**. Descrição e 
 
 ## 15. Builds de loja, envio e formulários
 
+> Sem Expo/EAS: os builds assinados saem do GitHub Actions (`apps-nativos.yml` → Run workflow,
+> Android na máquina Linux e iOS no Mac do GitHub), com os segredos listados no topo do workflow.
+> Onde abaixo aparece `eas build`/`eas submit`, use o workflow; o resto (fichas, formulários) vale igual.
+
 Passo a passo completo em `apps/mobile/store/PUBLICAR.md`. Resumo:
 
 1. Antes do build: `cd apps/mobile && npx expo-doctor` com internet (a checagem de schema não pôde
@@ -397,45 +366,21 @@ O revisor vê a faixa vermelha "WhatsApp desconectado" na conta de revisão até
 
 **Conferir:** os dois apps aparecem como "Pronto para venda"/"Publicado"; as URLs das lojas abrem.
 
-## 16. Skill da Alexa e Voice Monkey
+## 16. Assistente de voz (ESP32) — no lugar da Alexa
 
-Precisa da API em `https://api.boramarca.com.br` (item 1). Rotas prontas: `/v1/alexa/skill`,
-`/v1/alexa/oauth/authorize`, `/v1/alexa/oauth/token`.
+A skill da Alexa e o Voice Monkey foram removidos (21/11/2026). O assistente é um aparelho próprio:
+firmware em `firmware/assistente` (ESP32-S3 N16R8 + INMP441 + MAX98357A), API em
+`apps/api/src/modules/assistant`, tela no app em Ajustes › Assistente de voz.
 
-1. **Criar a skill:** https://developer.amazon.com/alexa/console/ask → Create Skill "Bora Marca",
-   Portuguese (BR), Custom, **Provision your own**, Start from scratch. Copie o Skill ID para
-   `ALEXA_SKILL_ID` no `infra/.env.prod`.
-2. **Modelo:** Build → Interaction Model → JSON Editor, cole
-   `packages/alexa/skill/interaction-model.pt-BR.json`, Save e Build. Invocação `bora marca` (se
-   mudar, mude `decisionAnnouncement` e `SPEECH.help` em `packages/alexa/src`).
-3. **Endpoint:** HTTPS, `https://api.boramarca.com.br/v1/alexa/skill`, certificado "from a trusted
-   certificate authority".
-4. **Vínculo de conta:** `openssl rand -hex 32` → `ALEXA_OAUTH_CLIENT_SECRET`, e
-   `ALEXA_OAUTH_CLIENT_ID=alexa-skill`; reinicie a API. Account Linking ligado (sem habilitar sem
-   vínculo), Auth Code Grant, URIs de authorize e token acima, mesmo Client ID/Secret, HTTP Basic,
-   scope `agenda`, Domain List com `boramarca.com.br`. As Alexa Redirect URLs devem começar com
-   `https://pitangui.amazon.com/api/skill/link/`, `https://layla.amazon.com/api/skill/link/` ou
-   `https://alexa.amazon.co.jp/api/skill/link/`; se aparecer outra, peça para incluir em
-   `ALEXA_REDIRECT_PREFIXES`.
-5. **Echo real:** Test → Development; no app Alexa, vincule a skill com o telefone de um
-   profissional de teste (precisa do SMS do item 3 ou da conta de revisão). Respostas em menos de
-   8 s para "abra o Bora Marca", "pergunte ao Bora Marca quantos clientes faltam" / "tem horário
-   vago" / "quem é o próximo" / "alguém mandou mensagem", e "diga ao Bora Marca que sim, para daqui
-   15 minutos" (confira em Intent History que caiu em `ResponderSimIntent`; se cair em
-   `AMAZON.FallbackIntent`, acrescente a amostra e refaça o build). A Decisão aparece no app como
-   "Você, pela Alexa".
-6. **Voice Monkey:** cada profissional cria a própria conta em https://voicemonkey.io, instala a
-   skill Voice Monkey, cria o Speaker do Echo e gera o **token v3**; token e Device ID são salvos
-   no app, em Ajustes → Alexa (`PATCH /v1/alexa/settings`, criptografados com
-   `DATA_ENCRYPTION_KEY`). `VOICE_MONKEY_TOKEN` global é opcional. Antes de escalar, confirme com a
-   Voice Monkey os termos de uso comercial e o limite do plano.
-7. **Certificação:** Distribution com os textos de `packages/alexa/skill/skill.json` (só Brasil,
-   Calendars & Reminders); ícones 108×108 e 512×512 a partir de `Bora-Marca-Kit/03-icones/icone-512.png`;
-   privacidade e termos do site; "usa informação pessoal: sim"; instruções de teste com a conta do
-   item 6 e as frases do passo 5. Validation → Functional test → Submit for review.
+Falta (pessoa com o aparelho):
 
-**Conferir:** o Echo fala a pergunta de uma Decisão nova e "sim" resolve com `via: alexa`; a skill
-aparece como publicada no console.
+1. Montar uma unidade (peças e ligações no `firmware/assistente/README.md`) e gravar o firmware.
+2. Gravar os modelos da palavra de ativação (`srmodels.bin`, README, "Palavra de ativação"). O
+   modelo pronto é **"Hi ESP"**. "Ei, Bora Marca" exige treinar um modelo próprio (Espressif sob
+   encomenda, ou microWakeWord com outro motor).
+3. Testar: vínculo pelo código, aviso de Decisão com resposta "sim", aviso da próxima cliente,
+   "quem é a próxima?", e ajustar `MIC_GAIN`, `SPEAKER_VOLUME` e `SILENCE_END_MS` no ambiente do
+   salão.
 
 ## 17. Repositório no GitHub e CI
 
@@ -481,8 +426,6 @@ Não são pendências humanas; ficam aqui para não se perderem.
   conversa está com o profissional (`docs/revisao-seguranca.md`, M5).
 - Equipe: não há tela de aceitar ou recusar convite; quem entra pelo número convidado cai no espaço
   do dono (M11).
-- Alexa: desativar a skill no app Alexa não avisa a API (evento `SkillDisabled`); o vínculo cai em
-  90 dias sem uso ou ao desvincular pelo app/API (M4).
 - Modo Balcão no iPhone: sem leitura do volume de mídia (só Android).
 - Conversa: o rótulo "IA respondendo" quebra no meio da palavra em telas de 1080×1920 / 420 dpi.
 - Decisões: o cartão "Responder pela notificação" empurra a primeira Decisão para baixo da dobra.
