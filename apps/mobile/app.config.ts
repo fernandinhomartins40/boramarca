@@ -196,7 +196,8 @@ const config: ExpoConfig = {
     // iOS (https://rnfirebase.io, Expo section: "static" breaks pod install).
     '@react-native-firebase/app',
     '@react-native-firebase/auth',
-    ['expo-build-properties', { ios: { useFrameworks: 'dynamic' } }],
+    // Kotlin 2.3: firebase-auth 25 (BoM 35) traz metadados do Kotlin 2.4, que o 2.2 do RN não lê.
+    ['expo-build-properties', { ios: { useFrameworks: 'dynamic' }, android: { kotlinVersion: '2.3.21' } }],
     './plugins/withBalcaoService.cjs',
     './plugins/withWakeWord.cjs',
     './plugins/withWindowsCmake.cjs',
