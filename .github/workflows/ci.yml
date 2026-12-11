@@ -34,6 +34,12 @@ jobs:
       REDIS_URL_TEST: redis://localhost:6390/1
     steps:
       - uses: actions/checkout@v4
+      # backup.sh, copia-externa.sh e logs-30-dias.sh com dados fictícios (sem age, os testes de cifra são pulados)
+      - name: Scripts da VPS (cópias e logs)
+        run: |
+          sudo apt-get update || true
+          sudo apt-get install -y age rsync || echo "::warning::age ou rsync não instalados"
+          bash infra/vps/test/testar-scripts.sh
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:

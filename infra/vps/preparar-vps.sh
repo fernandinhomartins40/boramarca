@@ -61,6 +61,23 @@ else
   echo ".env.prod já existia, mantido"
 fi
 
+# Cópias do banco (03:40): roda da cópia do repositório em
+# /opt/boramarca/infra/vps, que o deploy atualiza. Só mexe nas tarefas do Bora Marca.
+command -v age >/dev/null || apt-get install -y age
+CRON=/etc/cron.d/boramarca
+cat > "$CRON" <<'CRONTAB'
+# Bora Marca (instalado por infra/vps/preparar-vps.sh; não edite aqui, edite no repositório)
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+40 3 * * * root /bin/sh /opt/boramarca/infra/vps/backup.sh >> /opt/boramarca-backups/backup.log 2>&1
+CRONTAB
+chmod 644 "$CRON"
+# a linha antiga do crontab do root (backup em /opt/boramarca-backups/backup.sh) sai, para não rodar duas vezes
+if crontab -l 2>/dev/null | grep -q '/opt/boramarca-backups/backup.sh'; then
+  crontab -l | grep -v '/opt/boramarca-backups/backup.sh' | crontab -
+fi
+echo "tarefas em $CRON; para cifrar as cópias, ponha a chave pública do age em /opt/boramarca-backups/chave-publica.age"
+
 # nginx do host: primeiro só HTTP (desafio do certificado), depois HTTPS
 SITE=/etc/nginx/sites-available/boramarca
 if [ ! -f /etc/letsencrypt/live/boramarca.com.br/fullchain.pem ]; then

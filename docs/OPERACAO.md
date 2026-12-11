@@ -241,12 +241,29 @@ sem login quando ela falta.
 
 ## Cópia de segurança e restauração do Postgres
 
-**Na VPS atual (ativo desde 21/11/2026):** `/opt/boramarca-backups/backup.sh` (cópia em
-`infra/vps/backup.sh`), cron do root `40 3 * * *`, arquivos `boramarca-AAAAMMDD-HHMM.dump` e
-`evolution-….dump` (`pg_dump -Fc`) em `/opt/boramarca-backups`, guardados 14 dias; registro em
-`backup.log`. Restaurar: `pg_restore -U boramarca -d <banco_vazio> arquivo.dump` dentro do
-contêiner `postgres`. O exemplo abaixo é o genérico.
+**Na VPS atual (ativo desde 21/11/2026):** `infra/vps/backup.sh`, às 03:40, arquivos
+`boramarca-AAAAMMDD-HHMM.dump` e `evolution-….dump` (`pg_dump -Fc`) em `/opt/boramarca-backups`,
+guardados 14 dias; registro em `backup.log` e recibo em `ULTIMA_COPIA`. Restaurar:
+`pg_restore -U boramarca -d <banco_vazio> arquivo.dump` dentro do contêiner `postgres`. O exemplo
+abaixo é o genérico.
 
+**Cifra e cópia fora da VPS (`infra/vps/copia-externa.sh`).** Uma vez:
+
+1. No seu computador: `age-keygen -o ~/boramarca-backup.txt`. Guarde esse arquivo (chave privada)
+   num cofre de senhas; ele nunca vai para a VPS.
+2. Na VPS: `age-keygen -y` mostra a chave pública a partir do arquivo; ponha só a linha `age1…` em
+   `/opt/boramarca-backups/chave-publica.age`. A partir da próxima rodada as cópias saem como
+   `.dump.age` e nenhum dump sem cifra fica no disco.
+3. Rode `bash infra/vps/preparar-vps.sh` de novo (é idempotente): ele instala o `age` e o
+   `/etc/cron.d/boramarca`, que roda o `backup.sh` da cópia em
+   `/opt/boramarca/infra/vps` (o deploy as atualiza) e tira a linha antiga do crontab do root.
+4. Na máquina da cópia (fora da VPS), cron diário depois das 03:40:
+   `bash copia-externa.sh --origem root@IP_DA_VPS:/opt/boramarca-backups/ --destino ~/backups-boramarca --identidade ~/boramarca-backup.txt`.
+   Ele recusa cópia sem cifra (saída 2), puxa só `.dump.age`, confere que cada um abre com a sua
+   chave e é um `pg_dump`, apaga do destino o que passou de 30 dias (só se houver cópia recente) e
+   deixa o recibo `ULTIMA_COPIA_EXTERNA` na VPS.
+
+Testes dos scripts com dados fictícios: `bash infra/vps/test/testar-scripts.sh` (também no CI).
 
 A política de privacidade promete cópias guardadas por **até 30 dias**. Salve as do banco
 `boramarca` (dados do produto) e do `evolution` (sessões do WhatsApp).
