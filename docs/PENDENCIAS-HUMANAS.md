@@ -25,7 +25,7 @@ Regras para todos os itens:
 | 4   | Contas Google Play e Apple Developer — ativas (sem Expo) | Conta | — | 5, 12, 13, 15 |
 | 5   | Push direto: chave FCM (Firebase) e APNs (Apple) | Chave | 4 | notificações reais, 11, 12, 15 |
 | 6   | Conta de revisão das lojas (`REVIEW_PHONE`)           | Servidor       | 1              | 13, 15, 16                       |
-| 7   | Cópia diária feita (14 dias); falta cópia externa e logs 30 dias | Servidor | 1 | cumprir a política de privacidade |
+| 7   | Código pronto; falta a chave do age, o cron e a cópia externa | Servidor | 1 | cumprir a política de privacidade |
 | 8   | WhatsApp real: parear e testar de ponta a ponta       | Aparelho       | 2 (1 e 3 em parte) | confiança no produto          |
 | 9   | Revisão jurídica, encarregado e e-mail de suporte     | Jurídico       | —              | 15, lançamento para saúde        |
 | 10  | Picovoice e a palavra "Ei, Bora Marca"                | Chave          | —              | 11, 14                           |
@@ -148,11 +148,17 @@ comercial de Brasília.
   `infra/vps/backup.sh`), cron do root às 03:40, `pg_dump -Fc` dos bancos `boramarca` e `evolution`,
   guarda 14 dias. Primeira cópia conferida.
 
-Falta:
+- **Código pronto (11/12/2026):** cifra com age no `backup.sh`, cópia fora da VPS
+  (`infra/vps/copia-externa.sh`) e logs de no máximo 30 dias (`infra/vps/logs-30-dias.sh`), com
+  testes (`infra/vps/test/testar-scripts.sh`). Passo a passo em `OPERACAO.md`, "Cifra e cópia fora
+  da VPS".
 
-1. Uma cópia fora da VPS (hoje some se a VPS for perdida).
-2. Retenção dos logs dos contêineres em 30 dias (`OPERACAO.md`, "Logs"); hoje gira só por tamanho.
-3. Testar uma restauração num banco descartável (`pg_restore`).
+Falta (no servidor):
+
+1. Criar a chave do age e pôr a pública em `/opt/boramarca-backups/chave-publica.age`.
+2. Rodar `preparar-vps.sh` de novo para instalar o `/etc/cron.d/boramarca` (cópias e logs).
+3. Agendar a `copia-externa.sh` numa máquina fora da VPS.
+4. Testar uma restauração num banco descartável (`pg_restore`; `OPERACAO.md`).
 
 ## 8. WhatsApp real: parear e testar de ponta a ponta
 

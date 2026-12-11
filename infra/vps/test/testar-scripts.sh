@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2034  # r é lido dentro do eval de confere
-# Testes dos scripts da VPS (backup.sh e copia-externa.sh) com dados fictícios,
+# Testes dos scripts da VPS (backup.sh, copia-externa.sh, logs-30-dias.sh) com dados fictícios,
 # sem Docker nem Postgres. Roda no CI (ci.yml) e localmente: bash infra/vps/test/testar-scripts.sh
 # Sem o age instalado, os testes que cifram são pulados com um aviso.
 set -uo pipefail
@@ -127,6 +127,25 @@ if [ "$tem_age" = 1 ]; then
 else
   pula "cópia externa (sem age)"
 fi
+
+echo "logs-30-dias.sh"
+L="$T/containers"; mkdir -p "$L/aaa" "$L/bbb" "$L/outro"
+echo '{"log":"linha fictícia\n"}' >"$L/aaa/aaa-json.log"
+: >"$L/bbb/bbb-json.log"
+touch -d '31 days ago' "$L/aaa/aaa-json.log.1"
+touch -d '5 days ago' "$L/aaa/aaa-json.log.2"
+touch -d '40 days ago' "$L/aaa/aaa-json.log.20200101-032000.gz"
+touch -d '40 days ago' "$L/outro/outro-json.log.1"
+LOG_PATHS="$L/aaa/aaa-json.log $L/bbb/bbb-json.log $L/sumiu/sumiu-json.log" bash "$DIR/logs-30-dias.sh" >"$T/saida-logs"
+r=$?
+confere "sai com 0" '[ $r -eq 0 ]'
+confere "guarda o dia em .gz" '[ "$(ls "$L"/aaa/aaa-json.log.*.gz | wc -l)" = 1 ] && zcat "$L"/aaa/aaa-json.log.*.gz | grep -q "linha fictícia"'
+confere "esvazia o arquivo ativo sem apagar" '[ -e "$L/aaa/aaa-json.log" ] && [ ! -s "$L/aaa/aaa-json.log" ]'
+confere "log vazio não gera .gz" '[ -z "$(find "$L/bbb" -name "*.gz")" ]'
+confere "apaga girados com mais de 30 dias" '[ ! -e "$L/aaa/aaa-json.log.1" ]'
+confere "mantém girados recentes" '[ -e "$L/aaa/aaa-json.log.2" ]'
+confere "não toca em contêiner de outro projeto" '[ -e "$L/outro/outro-json.log.1" ]'
+confere "resume na saída" 'grep -q "girados=1 apagados=2" "$T/saida-logs"'
 
 echo
 echo "resultado: $ok ok, $falhas falhas, $pulados pulados"

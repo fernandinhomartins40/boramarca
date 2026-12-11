@@ -61,7 +61,7 @@ else
   echo ".env.prod já existia, mantido"
 fi
 
-# Cópias do banco (03:40): roda da cópia do repositório em
+# Cópias do banco (03:40) e logs de no máximo 30 dias (03:20): rodam das cópias do repositório em
 # /opt/boramarca/infra/vps, que o deploy atualiza. Só mexe nas tarefas do Bora Marca.
 command -v age >/dev/null || apt-get install -y age
 CRON=/etc/cron.d/boramarca
@@ -69,6 +69,7 @@ cat > "$CRON" <<'CRONTAB'
 # Bora Marca (instalado por infra/vps/preparar-vps.sh; não edite aqui, edite no repositório)
 SHELL=/bin/sh
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+20 3 * * * root /bin/bash /opt/boramarca/infra/vps/logs-30-dias.sh >> /var/log/boramarca-logs.log 2>&1
 40 3 * * * root /bin/sh /opt/boramarca/infra/vps/backup.sh >> /opt/boramarca-backups/backup.log 2>&1
 CRONTAB
 chmod 644 "$CRON"

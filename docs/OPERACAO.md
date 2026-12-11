@@ -255,7 +255,7 @@ abaixo é o genérico.
    `/opt/boramarca-backups/chave-publica.age`. A partir da próxima rodada as cópias saem como
    `.dump.age` e nenhum dump sem cifra fica no disco.
 3. Rode `bash infra/vps/preparar-vps.sh` de novo (é idempotente): ele instala o `age` e o
-   `/etc/cron.d/boramarca`, que roda o `backup.sh` da cópia em
+   `/etc/cron.d/boramarca`, que roda `backup.sh` e `logs-30-dias.sh` das cópias em
    `/opt/boramarca/infra/vps` (o deploy as atualiza) e tira a linha antiga do crontab do root.
 4. Na máquina da cópia (fora da VPS), cron diário depois das 03:40:
    `bash copia-externa.sh --origem root@IP_DA_VPS:/opt/boramarca-backups/ --destino ~/backups-boramarca --identidade ~/boramarca-backup.txt`.
@@ -263,7 +263,7 @@ abaixo é o genérico.
    chave e é um `pg_dump`, apaga do destino o que passou de 30 dias (só se houver cópia recente) e
    deixa o recibo `ULTIMA_COPIA_EXTERNA` na VPS.
 
-Testes dos scripts com dados fictícios: `bash infra/vps/test/testar-scripts.sh` (também no CI).
+Testes dos três scripts com dados fictícios: `bash infra/vps/test/testar-scripts.sh` (também no CI).
 
 A política de privacidade promete cópias guardadas por **até 30 dias**. Salve as do banco
 `boramarca` (dados do produto) e do `evolution` (sessões do WhatsApp).
@@ -310,33 +310,12 @@ de cópia à parte, mas `down -v` o apaga.
 ## Logs por 30 dias
 
 A política promete registros técnicos por até 30 dias. O compose usa o driver `json-file` girando
-por tamanho (5 arquivos de 10 MB por serviço), o que com pouco tráfego guarda mais de 30 dias.
-Escolha um:
-
-**A. logrotate (funciona com o compose atual).** `/etc/logrotate.d/boramarca-docker`:
-
-```
-/var/lib/docker/containers/*/*-json.log {
-  daily
-  rotate 30
-  maxage 30
-  dateext
-  missingok
-  notifempty
-  compress
-  delaycompress
-  copytruncate
-}
-```
-
-E um cron diário para os arquivos que o próprio Docker gira por tamanho:
-`20 3 * * * find /var/lib/docker/containers -name '*-json.log.[0-9]*' -mtime +30 -delete`.
-Teste com `logrotate -d /etc/logrotate.d/boramarca-docker`.
-
-**B. journald.** Exige trocar o `logging` de `x-service` em `infra/docker-compose.prod.yml` para
-`driver: journald` (mudança de código; peça ao responsável pela `infra/`). Depois, em
-`/etc/systemd/journald.conf`, `MaxRetentionSec=30day`, `systemctl restart systemd-journald` e
-`dc up -d`. Ler: `journalctl CONTAINER_NAME=boramarca-prod-api-1`.
+por tamanho (5 arquivos de 10 MB por serviço), o que com pouco tráfego guarda mais de 30 dias. Por
+isso `infra/vps/logs-30-dias.sh` roda às 03:20 (`/etc/cron.d/boramarca`, instalado pelo
+`preparar-vps.sh`): guarda o log do dia de cada contêiner do projeto `boramarca-prod` em
+`<log>.AAAAMMDD-HHMMSS.gz`, esvazia o arquivo ativo e apaga os girados com mais de 30 dias. Os
+contêineres dos outros projetos da VPS não são tocados. Registro em `/var/log/boramarca-logs.log`;
+ler um dia antigo: `zcat /var/lib/docker/containers/<id>/<id>-json.log.AAAAMMDD-*.gz`.
 
 Os logs da API não trazem telefone nem texto de mensagem em nível `info`
 (`apps/api/src/lib/logger.ts`). O job diário `retention` da API apaga contatos do site com mais de
