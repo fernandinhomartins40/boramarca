@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Deploy do Bora Marca na VPS. Instalado em /usr/local/bin/boramarca-deploy e amarrado à chave SSH
 # "github-actions deploy boramarca" como comando forçado (authorized_keys): essa chave só consegue rodar isto.
-# Entrada (stdin, 3 linhas): SHA do commit, usuário do GHCR, token do GHCR. A VPS não compila: só baixa as imagens.
+# Entrada (stdin, 4 linhas): SHA do commit, usuário do GHCR, token do GHCR, FUSE_ADMIN_KEY (pode vir vazia). A VPS não compila: só baixa as imagens.
 # Ao mudar este arquivo, reinstale: scp infra/vps/boramarca-deploy digiurban-vps:/usr/local/bin/boramarca-deploy
 set -euo pipefail
 APP=/opt/boramarca
@@ -9,6 +9,7 @@ OWNER=fernandinhomartins40
 ENV_FILE=infra/.env.prod
 
 read -r RELEASE; read -r GHCR_USER; read -r GHCR_TOKEN
+read -r FUSE_ADMIN_KEY || FUSE_ADMIN_KEY=
 [[ $RELEASE =~ ^[0-9a-f]{40}$ ]] || { echo "ERRO: RELEASE inválida"; exit 1; }
 [[ $GHCR_USER =~ ^[A-Za-z0-9-]+$ ]] || { echo "ERRO: usuário inválido"; exit 1; }
 
@@ -24,6 +25,10 @@ git reset --hard "$RELEASE"
 RELEASE_ANTERIOR=$(grep -E '^RELEASE=' "$ENV_FILE" | tail -1 | cut -d= -f2- || true)
 sed -i '/^RELEASE=/d' "$ENV_FILE"
 echo "RELEASE=${RELEASE}" >> "$ENV_FILE"
+if [[ $FUSE_ADMIN_KEY =~ ^[0-9a-f]{64}$ ]]; then
+  sed -i '/^FUSE_ADMIN_KEY=/d' "$ENV_FILE"
+  echo "FUSE_ADMIN_KEY=${FUSE_ADMIN_KEY}" >> "$ENV_FILE"
+fi
 get() { grep -E "^$1=" "$ENV_FILE" | tail -1 | cut -d= -f2- || true; }
 WEB_PORT=$(get WEB_PORT); WEB_PORT=${WEB_PORT:-3150}
 API_PORT=$(get API_PORT); API_PORT=${API_PORT:-3151}

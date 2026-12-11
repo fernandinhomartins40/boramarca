@@ -93,6 +93,8 @@ const Env = z.object({
   ASAAS_API_KEY: z.string().min(1).optional(),
   /** Same token registered on the Asaas webhook (header asaas-access-token). */
   ASAAS_WEBHOOK_TOKEN: z.string().min(32).max(255).optional(),
+  /** Fuse Control panel secret (32+ characters); shorter or unset: the connector answers 404. */
+  FUSE_ADMIN_KEY: z.string().optional(),
   /** Days a charge may stay overdue before the AI and the reminders pause. */
   BILLING_GRACE_DAYS: z.coerce.number().int().min(0).max(60).default(7),
 });
