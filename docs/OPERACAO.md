@@ -152,13 +152,32 @@ A produção roda na VPS compartilhada 72.60.10.108 (outros projetos no mesmo ho
 
 **Deploy:** todo push na `main` (fora `docs/`, `*.md` e `apps/mobile/`) roda `deploy.yml`: portão
 (`ci.yml`) → build e push das imagens → SSH na VPS com uma chave que só executa
-`/usr/local/bin/boramarca-deploy` (copia de `infra/vps/boramarca-deploy`). O script sincroniza o
+`/usr/local/bin/boramarca-deploy` (cópia de `infra/vps/boramarca-deploy`). O script sincroniza o
 código em `/opt/boramarca`, grava `RELEASE=<sha>` em `infra/.env.prod`, baixa as imagens, sobe
-(`migrate` antes da `api`) e confere a saúde. Segredos do GitHub: `VPS_HOST`, `VPS_SSH_KEY`,
-`VPS_KNOWN_HOSTS`. Nunca crie branch: o deploy só olha a `main`.
+(`migrate` antes da `api`) e confere a saúde local. Em seguida o workflow confere HTTPS externo
+(`https://boramarca.com.br/` e `https://api.boramarca.com.br/health`). Segredos do GitHub:
+`VPS_HOST`, `VPS_SSH_KEY`, `VPS_KNOWN_HOSTS`. Nunca crie branch: o deploy só olha a `main`.
 
-**Rollback:** na VPS, troque `RELEASE=` em `/opt/boramarca/infra/.env.prod` pelo SHA anterior (a
-imagem da release anterior fica guardada) e rode o `up -d` abaixo.
+**Rollback automático e manual:**
+- Se o `docker compose up` ou o healthcheck local falhar dentro do `boramarca-deploy`, o próprio
+  script volta `git` e `RELEASE=` para `RELEASE_ANTERIOR`, sobe os contêineres anteriores e sai com
+  erro para o workflow falhar.
+- Se o deploy local passar mas a etapa `Conferir HTTPS` do `deploy.yml` falhar, o passo
+  `Rollback automático na VPS` chama `/usr/local/bin/boramarca-deploy` com a `RELEASE_ANTERIOR`
+  capturada da saída do deploy (ou `github.event.before` como reserva) e revalida o HTTPS.
+- Rollback manual na VPS: troque `RELEASE=` em `/opt/boramarca/infra/.env.prod` pelo SHA anterior
+  (a imagem da release anterior fica guardada) e rode o `up -d` abaixo. Se a release quebrada
+  aplicou migração incompatível com a versão anterior, restaure o backup do Postgres.
+
+**Monitor agendado (`.github/workflows/monitor.yml`):** a cada 5 minutos (e sob demanda por
+"Run workflow") verifica `https://api.boramarca.com.br/health` (HTTP 200 e `"status":"ok"`) e
+`https://boramarca.com.br/`. Quando falha, o GitHub envia notificação do workflow; opcionalmente,
+defina o segredo `MONITOR_WEBHOOK_URL` (Slack, Discord ou webhook JSON genérico) para receber
+alerta imediato. A Evolution API roda apenas na rede interna do Docker e não fica exposta na
+internet.
+
+**Homologação (`api-homolog.boramarca.com.br`):** passo a passo completo de criação e isolamento em
+[`HOMOLOGACAO.md`](HOMOLOGACAO.md).
 
 **Comando base na VPS** (`ssh digiurban-vps`):
 
@@ -331,7 +350,8 @@ Os logs da API não trazem telefone nem texto de mensagem em nível `info`
   `dc logs migrate`.
 - **Certificado:** `dc logs caddy`; confira se o DNS ainda aponta para a VPS e se 80/443 estão
   abertas.
-- **Memória:** `docker stats --no-stream`. Limites no compose: Evolution 1 GB, API 512 MB,
-  Postgres 512 MB, site 384 MB, Redis 256 MB (`maxmemory 200mb`, sem descarte), Caddy 128 MB. A
-  Evolution cresce com o número de sessões conectadas; se encostar no limite, aumente o limite e a
-  VPS antes de aceitar mais profissionais.
+- **Memória e CPU:** `docker stats --no-stream`. Limites no compose: Evolution 1 CPU / 1 GB,
+  Whisper 2 CPUs / 2 GB (`1.5` CPU / 2 GB na VPS compartilhada em `docker-compose.vps.yml`), API
+  512 MB, Postgres 512 MB, site 384 MB, Redis 256 MB (`maxmemory 200mb`, sem descarte), Caddy
+  128 MB. A Evolution cresce com o número de sessões conectadas; se encostar no limite, aumente o
+  limite e a VPS antes de aceitar mais profissionais.

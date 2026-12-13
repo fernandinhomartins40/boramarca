@@ -171,7 +171,7 @@ services:
       timeout: 5s
       retries: 30
       start_period: 30s
-    deploy: { resources: { limits: { memory: 1g } } }
+    deploy: { resources: { limits: { cpus: '1.0', memory: 1g } } }
 
   whisper:
     <<: *service
@@ -187,7 +187,7 @@ services:
       WHISPER__TTL: '-1'
     volumes:
       - whisper_models:/home/ubuntu/.cache/huggingface
-    deploy: { resources: { limits: { memory: 2g, cpus: '2' } } }
+    deploy: { resources: { limits: { cpus: '2.0', memory: 2g } } }
 
 volumes:
   caddy_data:

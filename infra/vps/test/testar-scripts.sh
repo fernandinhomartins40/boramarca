@@ -147,6 +147,149 @@ confere "mantém girados recentes" '[ -e "$L/aaa/aaa-json.log.2" ]'
 confere "não toca em contêiner de outro projeto" '[ -e "$L/outro/outro-json.log.1" ]'
 confere "resume na saída" 'grep -q "girados=1 apagados=2" "$T/saida-logs"'
 
+echo "boramarca-deploy (simulação de deploy e rollback)"
+DEPLOY_APP="$T/deploy-app"
+DEPLOY_BIN="$T/deploy-bin"
+mkdir -p "$DEPLOY_APP/infra" "$DEPLOY_BIN"
+SHA_ANT="1111111111111111111111111111111111111111"
+SHA_NOVO="2222222222222222222222222222222222222222"
+SHA_QUEBRADO="3333333333333333333333333333333333333333"
+SHA_VELHO="0000000000000000000000000000000000000000"
+
+cat >"$DEPLOY_BIN/git" <<'X'
+#!/usr/bin/env bash
+echo "git $*" >> "$FAKE_STATE/git.log"
+exit 0
+X
+cat >"$DEPLOY_BIN/docker" <<'X'
+#!/usr/bin/env bash
+case "${1:-}" in
+  login)
+    cat >/dev/null
+    exit 0
+    ;;
+  images)
+    if [ "${2:-}" = "-q" ]; then
+      echo "fake-whisper-img"
+      exit 0
+    fi
+    printf '%s\n' \
+      "ghcr.io/fernandinhomartins40/boramarca-api:latest" \
+      "ghcr.io/fernandinhomartins40/boramarca-api:${SHA_ANT}" \
+      "ghcr.io/fernandinhomartins40/boramarca-api:${SHA_NOVO}" \
+      "ghcr.io/fernandinhomartins40/boramarca-api:${SHA_VELHO}"
+    exit 0
+    ;;
+  rmi)
+    shift
+    printf '%s\n' "$@" >> "$FAKE_STATE/rmi.log"
+    exit 0
+    ;;
+  compose)
+    for arg in "$@"; do
+      case "$arg" in
+        pull)
+          echo "compose pull" >> "$FAKE_STATE/docker.log"
+          [ "${FAKE_PULL_FAIL:-0}" = 1 ] && exit 1
+          exit 0
+          ;;
+        up)
+          cur=$(grep -E '^RELEASE=' "$APP_DIR/infra/.env.prod" | tail -1 | cut -d= -f2-)
+          echo "compose up $cur" >> "$FAKE_STATE/docker.log"
+          if [ -n "${FAKE_UP_FAIL_RELEASE:-}" ] && [ "$cur" = "$FAKE_UP_FAIL_RELEASE" ]; then
+            exit 1
+          fi
+          echo "$cur" > "$FAKE_STATE/running_release"
+          exit 0
+          ;;
+        ps|logs)
+          exit 0
+          ;;
+      esac
+    done
+    exit 0
+    ;;
+esac
+exit 0
+X
+cat >"$DEPLOY_BIN/curl" <<'X'
+#!/usr/bin/env bash
+cur=$(cat "$FAKE_STATE/running_release" 2>/dev/null || true)
+if [ -n "${FAKE_UNHEALTHY_RELEASE:-}" ] && [ "$cur" = "$FAKE_UNHEALTHY_RELEASE" ]; then
+  exit 22
+fi
+echo '{"status":"ok"}'
+exit 0
+X
+if ! command -v flock >/dev/null 2>&1; then
+  cat >"$DEPLOY_BIN/flock" <<'X'
+#!/usr/bin/env bash
+exit 0
+X
+  chmod +x "$DEPLOY_BIN/flock"
+fi
+chmod +x "$DEPLOY_BIN/git" "$DEPLOY_BIN/docker" "$DEPLOY_BIN/curl"
+
+rodar_deploy() {
+  local sha="$1"
+  printf '%s\n%s\n%s\n%s\n' "$sha" "octocat" "ghp_fake_token" "" \
+    | PATH="$DEPLOY_BIN:$PATH" \
+      APP_DIR="$DEPLOY_APP" \
+      LOCK_FILE="$T/deploy.lock" \
+      HEALTH_ATTEMPTS=2 \
+      HEALTH_SLEEP=0 \
+      PULL_ATTEMPTS=1 \
+      PULL_SLEEP=0 \
+      SKIP_WHISPER_PULL=1 \
+      FAKE_STATE="$T/deploy-state" \
+      SHA_ANT="$SHA_ANT" \
+      SHA_NOVO="$SHA_NOVO" \
+      SHA_VELHO="$SHA_VELHO" \
+      bash "$DIR/boramarca-deploy"
+}
+
+mkdir -p "$T/deploy-state"
+printf 'RELEASE=%s\nWEB_PORT=3150\nAPI_PORT=3151\n' "$SHA_ANT" >"$DEPLOY_APP/infra/.env.prod"
+echo "$SHA_ANT" >"$T/deploy-state/running_release"
+
+rodar_deploy "nao-e-um-sha" >"$T/deploy-invalid.out" 2>&1
+r=$?
+confere "rejeita RELEASE inválida" '[ $r -ne 0 ]'
+
+rodar_deploy "$SHA_NOVO" >"$T/deploy-ok.out" 2>&1
+r=$?
+confere "deploy ok sai com 0" '[ $r -eq 0 ]'
+confere "imprime RELEASE_ANTERIOR para o deploy.yml" 'grep -q "^RELEASE_ANTERIOR=${SHA_ANT}$" "$T/deploy-ok.out"'
+confere "atualiza RELEASE no .env.prod" 'grep -q "^RELEASE=${SHA_NOVO}$" "$DEPLOY_APP/infra/.env.prod"'
+confere "remove imagem antiga mantendo atual e anterior" 'grep -q ":${SHA_VELHO}$" "$T/deploy-state/rmi.log" && ! grep -q ":${SHA_ANT}$" "$T/deploy-state/rmi.log" && ! grep -q ":${SHA_NOVO}$" "$T/deploy-state/rmi.log"'
+
+# Simulação 1: healthcheck local falha -> rollback automático dentro do boramarca-deploy
+: >"$T/deploy-state/git.log"
+printf 'RELEASE=%s\nWEB_PORT=3150\nAPI_PORT=3151\n' "$SHA_ANT" >"$DEPLOY_APP/infra/.env.prod"
+echo "$SHA_ANT" >"$T/deploy-state/running_release"
+FAKE_UNHEALTHY_RELEASE="$SHA_QUEBRADO" rodar_deploy "$SHA_QUEBRADO" >"$T/deploy-rb-health.out" 2>&1
+r=$?
+confere "healthcheck local falha sai com erro" '[ $r -ne 0 ]'
+confere "rollback local restaura RELEASE anterior no .env.prod" 'grep -q "^RELEASE=${SHA_ANT}$" "$DEPLOY_APP/infra/.env.prod"'
+confere "rollback local volta o serviço para a release anterior" '[ "$(cat "$T/deploy-state/running_release")" = "$SHA_ANT" ]'
+confere "rollback local faz git reset para a release anterior" 'grep -q "git reset --hard ${SHA_ANT}" "$T/deploy-state/git.log"'
+
+# Simulação 2: docker compose up falha -> rollback automático dentro do boramarca-deploy
+printf 'RELEASE=%s\nWEB_PORT=3150\nAPI_PORT=3151\n' "$SHA_ANT" >"$DEPLOY_APP/infra/.env.prod"
+echo "$SHA_ANT" >"$T/deploy-state/running_release"
+FAKE_UP_FAIL_RELEASE="$SHA_QUEBRADO" rodar_deploy "$SHA_QUEBRADO" >"$T/deploy-rb-up.out" 2>&1
+r=$?
+confere "compose up falha sai com erro e restaura RELEASE anterior" '[ $r -ne 0 ] && grep -q "^RELEASE=${SHA_ANT}$" "$DEPLOY_APP/infra/.env.prod" && [ "$(cat "$T/deploy-state/running_release")" = "$SHA_ANT" ]'
+
+# Simulação 3: falha no HTTPS externo após deploy local ok -> deploy.yml captura RELEASE_ANTERIOR e chama boramarca-deploy com ela
+printf 'RELEASE=%s\nWEB_PORT=3150\nAPI_PORT=3151\n' "$SHA_ANT" >"$DEPLOY_APP/infra/.env.prod"
+echo "$SHA_ANT" >"$T/deploy-state/running_release"
+rodar_deploy "$SHA_NOVO" >"$T/deploy-https-step1.out" 2>&1
+PREV_CAPTURED=$(grep -E '^RELEASE_ANTERIOR=[0-9a-f]{40}$' "$T/deploy-https-step1.out" | tail -1 | cut -d= -f2 || true)
+rodar_deploy "$PREV_CAPTURED" >"$T/deploy-https-rollback.out" 2>&1
+r=$?
+confere "rollback do deploy.yml via RELEASE_ANTERIOR restaura versão anterior" '[ $r -eq 0 ] && [ "$PREV_CAPTURED" = "$SHA_ANT" ] && grep -q "^RELEASE=${SHA_ANT}$" "$DEPLOY_APP/infra/.env.prod" && [ "$(cat "$T/deploy-state/running_release")" = "$SHA_ANT" ]'
+
 echo
 echo "resultado: $ok ok, $falhas falhas, $pulados pulados"
 [ "$falhas" -eq 0 ]

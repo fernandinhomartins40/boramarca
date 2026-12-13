@@ -13,3 +13,9 @@ services:
     ports: ['127.0.0.1:${API_PORT:-3151}:3333']
   migrate:
     image: ghcr.io/fernandinhomartins40/boramarca-api:${RELEASE:-latest}
+  evolution:
+    # Isola a Evolution na VPS compartilhada para evitar consumo excessivo de CPU/RAM em reconexões
+    deploy: { resources: { limits: { cpus: '1.0', memory: 1g } } }
+  whisper:
+    # Mantém margem de RAM para faster-whisper + piper (~800 MB em repouso) sem tomar todos os núcleos da VPS compartilhada
+    deploy: { resources: { limits: { cpus: '1.5', memory: 2g } } }

@@ -85,23 +85,71 @@ jobs:
       url: https://boramarca.com.br
     steps:
       - name: Deploy na VPS (pull only, sem build)
+        id: deploy
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           FUSE_ADMIN_KEY: ${{ secrets.FUSE_ADMIN_KEY }}
+          BEFORE_SHA: ${{ github.event.before }}
         run: |
-          set -e
+          set -euo pipefail
+          LOG=$(mktemp)
+          trap 'rm -f ~/.ssh/deploy "$LOG"' EXIT
           install -m 700 -d ~/.ssh
           printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
           printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
           # A chave só roda /usr/local/bin/boramarca-deploy, que lê: SHA, usuário e token do GHCR, FUSE_ADMIN_KEY
           printf '%s\n%s\n%s\n%s\n' "$GITHUB_SHA" "$GITHUB_ACTOR" "$GHCR_TOKEN" "$FUSE_ADMIN_KEY" \
-            | ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 "root@${VPS_HOST}"
-          rm -f ~/.ssh/deploy
+            | ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 "root@${VPS_HOST}" \
+            | tee "$LOG"
+          PREV_SHA=$(grep -E '^RELEASE_ANTERIOR=[0-9a-f]{40}$' "$LOG" | tail -1 | cut -d= -f2 || true)
+          if [ -z "$PREV_SHA" ] && [[ "$BEFORE_SHA" =~ ^[0-9a-f]{40}$ ]] \
+            && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ] \
+            && [ "$BEFORE_SHA" != "$GITHUB_SHA" ]; then
+            PREV_SHA="$BEFORE_SHA"
+          fi
+          echo "prev_sha=${PREV_SHA}" >> "$GITHUB_OUTPUT"
       - name: Conferir HTTPS
+        id: health
         run: |
-          for u in https://boramarca.com.br/ https://api.boramarca.com.br/health; do
-            curl -fsS --retry 6 --retry-delay 10 --retry-all-errors -o /dev/null -w "%{http_code} $u\n" "$u"
-          done
+          set -euo pipefail
+          curl -fsS --retry 6 --retry-delay 10 --retry-all-errors --max-time 15 \
+            -o /dev/null -w "%{http_code} https://boramarca.com.br/\n" "https://boramarca.com.br/"
+          BODY=$(curl -fsS --retry 6 --retry-delay 10 --retry-all-errors --max-time 15 \
+            "https://api.boramarca.com.br/health")
+          echo "200 https://api.boramarca.com.br/health"
+          echo "$BODY" | grep -Eq '"status"[[:space:]]*:[[:space:]]*"ok"' \
+            || { echo "ERRO: /health não retornou status ok"; exit 1; }
+      - name: Rollback automático na VPS
+        if: failure() && steps.deploy.outcome == 'success' && steps.health.outcome == 'failure'
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FUSE_ADMIN_KEY: ${{ secrets.FUSE_ADMIN_KEY }}
+          PREV_SHA: ${{ steps.deploy.outputs.prev_sha }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$PREV_SHA" =~ ^[0-9a-f]{40}$ ]] || [ "$PREV_SHA" = "$GITHUB_SHA" ]; then
+            echo "::error::Conferência HTTPS falhou, mas não há RELEASE anterior válida para rollback automático (prev_sha=${PREV_SHA:-vazia}). Faça rollback manual em /opt/boramarca/infra/.env.prod."
+            exit 1
+          fi
+          echo "=== Conferência HTTPS falhou; iniciando rollback para ${PREV_SHA} ==="
+          trap 'rm -f ~/.ssh/deploy' EXIT
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf '%s\n%s\n%s\n%s\n' "$PREV_SHA" "$GITHUB_ACTOR" "$GHCR_TOKEN" "$FUSE_ADMIN_KEY" \
+            | ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 "root@${VPS_HOST}"
+          echo "=== Conferindo HTTPS após rollback ==="
+          curl -fsS --retry 6 --retry-delay 10 --retry-all-errors --max-time 15 \
+            -o /dev/null -w "%{http_code} https://boramarca.com.br/\n" "https://boramarca.com.br/"
+          BODY=$(curl -fsS --retry 6 --retry-delay 10 --retry-all-errors --max-time 15 \
+            "https://api.boramarca.com.br/health")
+          echo "200 https://api.boramarca.com.br/health"
+          echo "$BODY" | grep -Eq '"status"[[:space:]]*:[[:space:]]*"ok"' \
+            || { echo "ERRO: /health não retornou status ok após rollback"; exit 1; }
+          echo "::warning::Deploy de ${GITHUB_SHA} falhou na conferência HTTPS; rollback para ${PREV_SHA} concluído."

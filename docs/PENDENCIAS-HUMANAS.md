@@ -38,6 +38,7 @@ Regras para todos os itens:
 | 17  | Repositório no GitHub e CI                            | Local          | —              | portão de qualidade automático   |
 | 18  | Apagar `C:\bm-clean`                                  | Local          | —              | —                                |
 | 19  | Cobrança: teste real no Asaas (chave e webhook feitos) | Conta          | 1              | confiança na cobrança            |
+| 20  | Reinstalar `infra/vps/boramarca-deploy` na VPS        | Servidor       | 1              | rollback automático na VPS       |
 
 Cobertura da lista "Só uma pessoa consegue fazer" (`docs/01-analise.md`): contas → 4; builds de
 loja e envio → 15; formulários e vídeo → 14 e 15; capturas do iPhone → 13; WhatsApp real → 8;
@@ -422,6 +423,13 @@ com os três serviços saudáveis.
 primeira fatura (ou estorne depois) e confira em Asaas → Webhooks → Logs as entregas com HTTP 200 e o plano "ativo" no
 painel. O código só foi testado com o Asaas falso (roteiro "Não verificado" em `docs/COBRANCA.md`).
 
+## 20. Reinstalar o script de deploy na VPS
+
+O rollback automático dentro da VPS (e a linha `RELEASE_ANTERIOR` que o `deploy.yml` usa) só vale
+depois de copiar a versão nova: `scp infra/vps/boramarca-deploy digiurban-vps:/usr/local/bin/boramarca-deploy`
+e `chmod 755` nela. Até lá, o rollback do `deploy.yml` usa `github.event.before`, que falha se esse
+commit for só de documentação (`[skip ci]`, sem imagem no GHCR).
+
 ---
 
 ## Limites conhecidos do código (registrados, não exigem pessoa)
@@ -435,3 +443,4 @@ Não são pendências humanas; ficam aqui para não se perderem.
 - Decisões: o cartão "Responder pela notificação" empurra a primeira Decisão para baixo da dobra.
 - Site: `infra/docker/web.Dockerfile` não usa `output: 'standalone'` do Next (imagem de 1,1 GB;
   comentário `shortcut:` no Dockerfile).
+
