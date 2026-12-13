@@ -16,8 +16,11 @@ export function createVoice(app: FastifyInstance) {
   const db = app.db;
 
   /** Today's agenda already summarized: first names only, no phones. */
-  async function daySummary(pid: string): Promise<VoiceDaySummary> {
-    const pro = await loadPro(db, pid);
+  async function daySummary(
+    pid: string,
+    loadedPro?: Awaited<ReturnType<typeof loadPro>>,
+  ): Promise<VoiceDaySummary> {
+    const pro = loadedPro ?? (await loadPro(db, pid));
     const tz = pro.salon.timezone;
     const date = todayIn(tz, app.now());
     const [day, [shortest], unread] = await Promise.all([
@@ -67,8 +70,9 @@ export function createVoice(app: FastifyInstance) {
         decisionId: r.decision.id,
       };
     }
-    const day = await daySummary(pid);
-    const llm = app.messaging.core.llm;
+    const pro = await loadPro(db, pid);
+    const day = await daySummary(pid, pro);
+    const llm = app.messaging.core.llmRouter.forProfessions(pro.p.professions);
     const withSignal: LlmClient | undefined =
       llm && signal ? { complete: (req) => llm.complete({ ...req, signal }) } : (llm ?? undefined);
     const a = await interpretVoiceCommand(body.text, day, { llm: withSignal });

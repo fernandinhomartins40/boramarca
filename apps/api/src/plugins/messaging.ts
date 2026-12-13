@@ -2,12 +2,14 @@
 import { randomBytes } from 'node:crypto';
 import fp from 'fastify-plugin';
 import {
-  createLlmClientFromEnv,
+  AccountLlmRouter,
+  createLlmRouterFromEnv,
   createTranscriberFromEnv,
   FakeLlm,
   FakeTranscriber,
   toolReply,
   type LlmClient,
+  type LlmRouter,
   type Transcriber,
 } from '@boramarca/ia';
 import { FakeGateway, type WhatsAppGateway } from '@boramarca/whatsapp';
@@ -52,6 +54,10 @@ export interface MessagingOverrides {
   gateway?: WhatsAppGateway;
   /** `null` = AI unavailable. */
   llm?: LlmClient | null;
+  /** Dedicated LLM for health accounts (`HEALTH_PROFESSIONS`); `null`/unset falls back to `llm`. */
+  llmHealth?: LlmClient | null;
+  /** Full per-account-type LLM router override. */
+  llmRouter?: LlmRouter;
   transcriber?: Transcriber | null;
   push?: PushSender;
   /** BullMQ key prefix (tests use a random one so runs do not see each other's jobs). */
@@ -119,10 +125,25 @@ export default fp<{ overrides?: MessagingOverrides }>(async (app, { overrides = 
           .catch((err: unknown) => app.log.error({ err }, 'demo webhook failed'));
     });
   }
+  const envRouter = createLlmRouterFromEnv(env);
   const llm =
-    overrides.llm !== undefined
-      ? overrides.llm
-      : (createLlmClientFromEnv(env) ?? (prod ? null : devLlm()));
+    overrides.llmRouter !== undefined
+      ? overrides.llmRouter.forAccount('default')
+      : overrides.llm !== undefined
+        ? overrides.llm
+        : (envRouter.forAccount('default') ?? (prod ? null : devLlm()));
+  const llmHealth =
+    overrides.llmRouter !== undefined
+      ? overrides.llmRouter.hasDedicatedHealth
+        ? overrides.llmRouter.forAccount('health')
+        : null
+      : overrides.llmHealth !== undefined
+        ? overrides.llmHealth
+        : envRouter.hasDedicatedHealth
+          ? envRouter.forAccount('health')
+          : null;
+  const llmRouter: LlmRouter =
+    overrides.llmRouter ?? new AccountLlmRouter({ default: llm, health: llmHealth });
   const transcriber =
     overrides.transcriber !== undefined
       ? overrides.transcriber
@@ -167,6 +188,7 @@ export default fp<{ overrides?: MessagingOverrides }>(async (app, { overrides = 
     log: app.log,
     gateway,
     llm,
+    llmRouter,
     transcriber,
     push,
     queues,

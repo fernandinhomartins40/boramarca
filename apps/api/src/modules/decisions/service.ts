@@ -235,10 +235,11 @@ export function createDecisions(core: Core, deps: { outbox: Outbox; notify: Noti
           ? { kind: 'take_over', source: 'rule' }
           : { kind: 'decline', optionId: opt.id, action: null, source: 'rule' };
     } else {
+      const llm = core.llmRouter.forProfessions(pro.p.professions);
       ans = await interpretProfessionalAnswer(d, body.text, {
         now: core.now().toISOString(),
         timezone: pro.salon.timezone,
-        llm: core.llm ?? undefined,
+        llm: llm ?? undefined,
       });
     }
     if (ans.kind === 'unknown')

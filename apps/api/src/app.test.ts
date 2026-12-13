@@ -48,6 +48,36 @@ describe('config', () => {
   it('rejects missing required vars', () => {
     expect(() => loadConfig({})).toThrow(/Configuração inválida/);
   });
+
+  it('routes health accounts to dedicated LLM when LLM_HEALTH_* is configured', async () => {
+    const routedConfig = loadConfig({
+      NODE_ENV: 'test',
+      LOG_LEVEL: 'silent',
+      DATABASE_URL: 'postgres://u:p@localhost:5440/none',
+      REDIS_URL: 'redis://localhost:6390/1',
+      JWT_ACCESS_SECRET: 'x'.repeat(32),
+      JWT_REFRESH_SECRET: 'y'.repeat(32),
+      LLM_PRIMARY_BASE_URL: 'https://default.test/v1',
+      LLM_PRIMARY_API_KEY: 'k-default',
+      LLM_PRIMARY_MODEL: 'default-model',
+      LLM_HEALTH_PRIMARY_BASE_URL: 'https://health.test/v1',
+      LLM_HEALTH_PRIMARY_API_KEY: 'k-health',
+      LLM_HEALTH_PRIMARY_MODEL: 'health-model',
+      LLM_HEALTH_FALLBACK_BASE_URL: 'https://health-fb.test/v1',
+      LLM_HEALTH_FALLBACK_API_KEY: 'k-health-fb',
+      LLM_HEALTH_FALLBACK_MODEL: 'health-fallback-model',
+    });
+    const app = await buildApp(routedConfig);
+    try {
+      const router = app.messaging.core.llmRouter;
+      expect(router.hasDedicatedHealth).toBe(true);
+      expect(router.forProfessions(['barbeiro'])).not.toBeNull();
+      expect(router.forProfessions(['psicologo'])).not.toBeNull();
+      expect(router.forProfessions(['psicologo'])).not.toBe(router.forProfessions(['barbeiro']));
+    } finally {
+      await app.close();
+    }
+  });
 });
 
 describe('production safety (B6, B7)', () => {

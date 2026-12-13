@@ -75,8 +75,10 @@ O que ainda é seu:
   `speaches-ai/piper-pt_BR-faber-medium`, baixados no volume `whisper_models` (`OPERACAO.md`,
   "Transcrição e voz").
 
-Falta (pessoa ou próxima sessão): rodar `pnpm eval` com as variáveis da fusai e conferir 80%+; para
-contas de saúde, avaliar um modelo fora da China na fusai (item 9).
+Falta (pessoa): rodar `pnpm eval` real com as variáveis da fusai (e `LLM_HEALTH_*` para o modelo
+candidato fora da China), conferir 80%+ em ambas as rotas e preencher a tabela real de
+[`docs/avaliacao-ia.md`](avaliacao-ia.md). O roteamento por tipo de conta já está implementado e
+testado (`docs/ADR-ia-saude.md`); a escolha do modelo de saúde também depende do item 9 (jurídico).
 
 ## 3. Provedor de SMS do código de login (Firebase Authentication) — ligado (17/11/2026)
 

@@ -6,18 +6,19 @@ regras (plano, seções 1, 5, 6 e 15).
 
 ## API pública
 
-| Função                                                                             | Para quê                                                                                                                          | Rede?     |
-| ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| `createLlmClientFromEnv(env?)`                                                     | `LlmClient` com principal + reserva, limite de tempo, 1 nova tentativa por modelo e troca automática. `null` sem `LLM_PRIMARY_*`. | sim       |
-| `ResilientLlmClient`, `OpenAiCompatibleClient`                                     | Peças do cliente acima, para montar à mão.                                                                                        | sim       |
-| `FakeLlm`, `toolReply`                                                             | LLM determinístico por regras (regex na última mensagem ou predicado). Guarda `requests` e `sentText()`.                          | não       |
-| `buildContext(input)`                                                              | **Único** lugar que monta o que vai para a IA. Aplica a redução de dados.                                                         | não       |
-| `interpretClientMessage(ctx, llm)`                                                 | Mensagem do cliente → `AiTurnResult` (`note` + `calls` validadas).                                                                | sim       |
-| `interpretProfessionalAnswer(decision, text, { now, timezone, llm? })`             | Texto livre do profissional → `ProfessionalAnswer`. Regras pt-BR antes; LLM só se não entender.                                   | só no LLM |
-| `interpretVoiceCommand(text, daySummary, { llm? })`                                | Comando de voz → `{ intent, speech }`. As 4 perguntas do plano são determinísticas.                                               | só no LLM |
-| `renderMessage(kind, tone, params)`                                                | Mensagens padrão por tom (`descontraido`, `simpatico`, `formal`).                                                                 | não       |
-| `createTranscriberFromEnv(env?)`, `OpenAiCompatibleTranscriber`, `FakeTranscriber` | Áudio → texto (`/audio/transcriptions`).                                                                                          | sim       |
-| `maskPii`, `hasClinicalInfo`, `SYSTEM_PROMPT`, `AI_TOOLS`                          | Utilitários expostos para testes e auditoria.                                                                                     | não       |
+| Função                                                                             | Para quê                                                                                                                              | Rede?     |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| `createLlmClientFromEnv(env?)`                                                     | `LlmClient` com principal + reserva, limite de tempo, 1 nova tentativa por modelo e troca automática. `null` sem `LLM_PRIMARY_*`.     | sim       |
+| `createLlmRouterFromEnv(env?)`, `AccountLlmRouter`, `accountTypeFor(professions)`  | Roteador por tipo de conta (`default` → `LLM_PRIMARY_*`/`LLM_FALLBACK_*`; `health` → `LLM_HEALTH_PRIMARY_*`/`LLM_HEALTH_FALLBACK_*`). | sim       |
+| `ResilientLlmClient`, `OpenAiCompatibleClient`                                     | Peças do cliente acima, para montar à mão.                                                                                            | sim       |
+| `FakeLlm`, `toolReply`                                                             | LLM determinístico por regras (regex na última mensagem ou predicado). Guarda `requests` e `sentText()`.                              | não       |
+| `buildContext(input)`                                                              | **Único** lugar que monta o que vai para a IA. Aplica a redução de dados.                                                             | não       |
+| `interpretClientMessage(ctx, llm)`                                                 | Mensagem do cliente → `AiTurnResult` (`note` + `calls` validadas).                                                                    | sim       |
+| `interpretProfessionalAnswer(decision, text, { now, timezone, llm? })`             | Texto livre do profissional → `ProfessionalAnswer`. Regras pt-BR antes; LLM só se não entender.                                       | só no LLM |
+| `interpretVoiceCommand(text, daySummary, { llm? })`                                | Comando de voz → `{ intent, speech }`. As 4 perguntas do plano são determinísticas.                                                   | só no LLM |
+| `renderMessage(kind, tone, params)`                                                | Mensagens padrão por tom (`descontraido`, `simpatico`, `formal`).                                                                     | não       |
+| `createTranscriberFromEnv(env?)`, `OpenAiCompatibleTranscriber`, `FakeTranscriber` | Áudio → texto (`/audio/transcriptions`).                                                                                              | sim       |
+| `maskPii`, `hasClinicalInfo`, `SYSTEM_PROMPT`, `AI_TOOLS`                          | Utilitários expostos para testes e auditoria.                                                                                         | não       |
 
 ### Mensagem do cliente (API, worker de entrada)
 
@@ -126,32 +127,41 @@ Valores padrão em [.env.example](.env.example), conferidos em 2026-11-12:
 | Qwen (Model Studio, EUA/Virgínia) | `https://{WorkspaceId}.us-east-1.maas.aliyuncs.com/compatible-mode/v1` ou `https://dashscope-us.aliyuncs.com/compatible-mode/v1`                                               | conferir disponibilidade na região           |
 | Groq (transcrição)                | `https://api.groq.com/openai/v1`                                                                                                                                               | `whisper-large-v3-turbo`, `whisper-large-v3` |
 
-### Contas de saúde: provedor hospedado fora da China (recomendado)
+### Contas de saúde: roteamento dedicado fora da China (recomendado)
 
-Saber que alguém se consulta com psicólogo ou dentista é dado sensível (LGPD). Para essas contas,
-aponte o principal e a reserva para provedores fora da China. Exemplos:
+Saber que alguém se consulta com psicólogo, dentista ou fisioterapeuta (`HEALTH_PROFESSIONS`) é dado
+sensível (LGPD). O roteador `createLlmRouterFromEnv()` direciona automaticamente essas contas para
+`LLM_HEALTH_PRIMARY_*` e `LLM_HEALTH_FALLBACK_*` (ver [`docs/ADR-ia-saude.md`](../../docs/ADR-ia-saude.md)):
 
 ```sh
-# OpenAI (EUA)
-LLM_PRIMARY_BASE_URL=https://api.openai.com/v1
-LLM_PRIMARY_MODEL=gpt-6-luna          # mais barato da lista atual com suporte a funções
-# OpenRouter (EUA; roteamento na UE em https://eu.openrouter.ai/api/v1 nos planos Business/Enterprise)
-LLM_FALLBACK_BASE_URL=https://openrouter.ai/api/v1
-LLM_FALLBACK_MODEL=<id do modelo no catálogo do OpenRouter, ex.: um DeepSeek ou Qwen de pesos abertos servido por provedor dos EUA/UE>
+# Provedor separado (ex.: OpenAI EUA como primário + OpenRouter EUA/UE como reserva)
+LLM_HEALTH_PRIMARY_BASE_URL=
+LLM_HEALTH_PRIMARY_API_KEY=
+LLM_HEALTH_PRIMARY_MODEL=
+LLM_HEALTH_FALLBACK_BASE_URL=
+LLM_HEALTH_FALLBACK_API_KEY=
+LLM_HEALTH_FALLBACK_MODEL=
 ```
 
-Confira na página do provedor onde os dados são processados e se ele guarda as requisições. O Qwen
-na região dos EUA (Virgínia) também é uma opção. Hoje a escolha é global (variáveis de ambiente);
-se for preciso um provedor por conta, a API pode criar dois `LlmClient` e escolher pelo
-`HEALTH_PROFESSIONS` do profissional. **A decisão final depende de revisão jurídica** (análise, seção 5, item 2).
+Se `LLM_HEALTH_PRIMARY_BASE_URL` ficar vazio (gateway único, como a FusAI, mudando só o modelo), o
+roteador reutiliza `LLM_PRIMARY_BASE_URL` e `LLM_PRIMARY_API_KEY`. Quando um principal dedicado de
+saúde está configurado, ele **nunca** cai em `LLM_FALLBACK_*` (usa apenas `LLM_HEALTH_FALLBACK_*`).
+Enquanto `LLM_HEALTH_PRIMARY_MODEL` estiver vazio, o roteador compartilha o cliente padrão.
+**A escolha final do provedor depende de revisão jurídica** (análise, seção 5, item 2).
 
 ## Avaliação
 
-`pnpm eval` (na raiz) roda os 45 casos de [evals/cases.ts](evals/cases.ts) contra a IA real. Sem
-`LLM_PRIMARY_*` ele pula com mensagem e sai com código 0. Com chaves, sai com código 1 se acertar
-menos de 80%. Não faz parte do portão de qualidade.
+`pnpm eval` (na raiz) roda os 45 casos de [evals/cases.ts](evals/cases.ts) pelo roteador por tipo de
+conta (`default` + `health`), verificando acerto (>= 80%) e privacidade clínica (`stripClinical`),
+sem logar conteúdo de mensagens. Sem `LLM_PRIMARY_*` ele pula com mensagem e sai com código 0; com
+`--fake` roda offline usando `FakeLlm` para validar o pipeline e o roteamento. Relatório em
+[`docs/avaliacao-ia.md`](../../docs/avaliacao-ia.md). Não faz parte do portão de qualidade.
 
 ```sh
+# Offline com FakeLlm (sem chaves externas)
+pnpm eval -- --fake
+
+# Contra modelos reais (sem commitar chaves)
 cd packages/ia
 LLM_PRIMARY_BASE_URL=... LLM_PRIMARY_API_KEY=... LLM_PRIMARY_MODEL=... pnpm eval
 ```

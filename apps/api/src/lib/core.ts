@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import type { LlmClient, Transcriber } from '@boramarca/ia';
+import type { LlmClient, LlmRouter, Transcriber } from '@boramarca/ia';
 import type { WhatsAppGateway } from '@boramarca/whatsapp';
 import type { Config } from '../config';
 import type { Db } from '../db/client';
@@ -30,6 +30,8 @@ export interface Core {
   gateway: WhatsAppGateway;
   /** null = AI unavailable (production without LLM_PRIMARY_*): messages only reach the app. */
   llm: LlmClient | null;
+  /** Per-account-type LLM router (`HEALTH_PROFESSIONS` → `LLM_HEALTH_*`, else `LLM_PRIMARY_*`). */
+  llmRouter: LlmRouter;
   transcriber: Transcriber | null;
   push: PushSender;
   queues: Queues;

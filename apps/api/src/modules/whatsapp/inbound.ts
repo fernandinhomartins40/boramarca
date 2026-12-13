@@ -273,7 +273,8 @@ export function createInbound(
       await audit(db, pid, 'system', 'waitlist.reply_handled', { messageId: m.id });
       return { status: 'waitlist' };
     }
-    if (!core.llm) return notifyApp('ai_unavailable');
+    const llm = core.llmRouter.forProfessions(pro.p.professions);
+    if (!llm) return notifyApp('ai_unavailable');
 
     // Step 6: reduced context -> validated tool calls.
     const tz = pro.salon.timezone;
@@ -363,7 +364,7 @@ export function createInbound(
       }),
       message: { text, transcribedFromAudio: m.kind === 'audio' },
     });
-    const turn = await interpretClientMessage(ctx, core.llm);
+    const turn = await interpretClientMessage(ctx, llm);
     [m] = (await db
       .update(messages)
       .set({ aiNote: turn.note })

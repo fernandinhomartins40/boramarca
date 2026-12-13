@@ -50,6 +50,7 @@ Edite `/opt/boramarca-homolog/infra/.env.homolog` (nunca versione este arquivo) 
 | `VELOMAIL_API_KEY` | vazia (ou chave de teste) | vazia registra e-mails só no log |
 | `FIREBASE_PROJECT_ID` | vazio ou `rapidinho-entrega` | se ligar SMS, autorize `homolog.boramarca.com.br` no Firebase |
 | `LLM_PRIMARY_*`, `LLM_FALLBACK_*` | chave de teste ou vazias | vazias deixam a IA desligada |
+| `LLM_HEALTH_PRIMARY_*`, `LLM_HEALTH_FALLBACK_*` | opcionais (saúde) | roteia `HEALTH_PROFESSIONS` para modelo fora da China (`docs/ADR-ia-saude.md`) |
 | `REVIEW_PHONE`, `REVIEW_OTP` | número fictício + 6 dígitos | opcional para testar a conta de revisão |
 
 Confira o arquivo antes de subir (não envia nada e valida a interpolação):
