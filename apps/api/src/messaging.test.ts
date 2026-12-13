@@ -653,6 +653,39 @@ describe('conversations, take over, audio, preview, devices', () => {
     expect(t.sentTo(silent.phone)).toHaveLength(0);
   });
 
+  it('"sair" stops reminders for that client and skips the AI', async () => {
+    const t = await setupPro();
+    const phone = randomPhone();
+    await t.webhook(await gw.injectInbound(t.instance, { fromPhone: phone, text: 'Sair' }));
+    const [c] = await waitFor(async () => {
+      const r = await app.db.select().from(clients).where(eq(clients.phone, phone));
+      return r[0]?.optedOutAt ? r : undefined;
+    });
+    await app.messaging.outbox.enqueue({
+      professionalId: t.professionalId,
+      clientId: c!.id,
+      text: 'Lembrete: amanhã às 9h.',
+      purpose: 'reminder',
+      author: 'ai',
+    });
+    const blocked = await waitFor(
+      async () =>
+        (
+          await app.db
+            .select()
+            .from(auditLog)
+            .where(
+              and(
+                eq(auditLog.professionalId, t.professionalId),
+                eq(auditLog.action, 'whatsapp.send_blocked'),
+              ),
+            )
+        )[0],
+    );
+    expect(blocked.payload).toMatchObject({ reason: 'recipient_opted_out' });
+    expect(t.sentTo(phone)).toHaveLength(0);
+  });
+
   it('message preview, devices and AI settings', async () => {
     const t = await setupPro();
     now = new Date(at('09:00'));

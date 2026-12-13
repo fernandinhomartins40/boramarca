@@ -8,7 +8,7 @@ import {
   HEALTH_PROFESSIONS,
   type WhatsAppStatusResponse,
 } from '@boramarca/shared';
-import type { InboundMessageEvent } from '@boramarca/whatsapp';
+import { isOptOut, type InboundMessageEvent } from '@boramarca/whatsapp';
 import {
   appointments,
   appointmentServices,
@@ -247,6 +247,18 @@ export function createInbound(
     }
     const text = (m.text ?? m.transcription ?? '').trim();
     if (!text) return notifyApp('empty');
+
+    // "sair"/"parar": stop reminders and waitlist offers for good (B-41); the professional sees it.
+    if (isOptOut(text)) {
+      await db
+        .update(clients)
+        .set({
+          optedOutAt: sql`coalesce(${clients.optedOutAt}, ${core.now().toISOString()}::timestamptz)`,
+        })
+        .where(eq(clients.id, row.client.id));
+      await audit(db, pid, 'client', 'client.opted_out', { clientId: row.client.id });
+      return notifyApp('opted_out');
+    }
 
     // Step 5: AI off, paused, or the professional took over. Before the waitlist: a "sim" to an
     // offer then waits for the professional instead of booking by itself (M5).

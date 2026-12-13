@@ -78,7 +78,7 @@ export function createOutbox(core: Core) {
     slot: string | undefined,
   ): Promise<RecipientFacts> {
     const [c] = await db
-      .select({ id: clients.id })
+      .select({ id: clients.id, optedOutAt: clients.optedOutAt })
       .from(clients)
       .where(and(eq(clients.professionalId, professionalId), eq(clients.phone, intent.toPhone)));
     if (!c)
@@ -132,6 +132,7 @@ export function createOutbox(core: Core) {
       hasPastAppointment: Boolean(facts?.past),
       waitlistOptedInAt: facts?.optedIn ?? null,
       waitlistSlotHasOtherActiveOffer: otherOffer,
+      optedOut: c.optedOutAt !== null,
     };
   }
 

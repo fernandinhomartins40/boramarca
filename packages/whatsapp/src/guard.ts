@@ -62,6 +62,24 @@ export interface RecipientFacts {
   waitlistOptedInAt: Date | null;
   /** For `waitlist_offer`: another person already holds an active offer for this slot. */
   waitlistSlotHasOtherActiveOffer?: boolean;
+  /** The person sent an opt-out word ("sair", "parar"): no proactive messages. */
+  optedOut?: boolean;
+}
+
+/** Proactive messages: the client did not just ask for them. */
+const PROACTIVE: ReadonlySet<SendPurpose> = new Set(['reminder', 'waitlist_offer']);
+
+const OPT_OUT_WORDS = new Set(['sair', 'parar', 'pare', 'stop', 'descadastrar']);
+
+/** The whole message is an opt-out word ("Sair!", "PARAR"); a sentence that contains one is not. */
+export function isOptOut(text: string): boolean {
+  const t = text
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z\s]/g, '')
+    .trim();
+  return OPT_OUT_WORDS.has(t);
 }
 
 export interface GuardContext {
@@ -77,6 +95,7 @@ export type BlockReason =
   | 'empty_text'
   | 'text_too_long'
   | 'recipient_not_allowed'
+  | 'recipient_opted_out'
   | 'waitlist_not_opted_in'
   | 'waitlist_slot_busy'
   | 'stale_message'
@@ -196,6 +215,7 @@ export function evaluateSend(
   if (!chunks) return block('text_too_long');
 
   const r = ctx.recipient;
+  if (r.optedOut && PROACTIVE.has(intent.purpose)) return block('recipient_opted_out');
   if (intent.purpose === 'waitlist_offer') {
     // Offers go only to who asked, one person at a time per slot.
     if (!r.waitlistOptedInAt) return block('waitlist_not_opted_in');

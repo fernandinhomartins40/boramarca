@@ -4,6 +4,7 @@ import {
   containsLinkShortener,
   decideOutbox,
   evaluateSend,
+  isOptOut,
   partitionOutbox,
   readSendGuardConfig,
   splitText,
@@ -51,6 +52,24 @@ describe('who may receive', () => {
       reason: 'recipient_not_allowed',
       retryable: false,
     });
+  });
+
+  it('opt-out blocks reminders and waitlist offers, not replies or notices', () => {
+    const out = { optedOut: true, waitlistOptedInAt: now, waitlistSlotHasOtherActiveOffer: false };
+    for (const purpose of ['reminder', 'waitlist_offer'] as const)
+      expect(evaluateSend(intent({ purpose }), ctx({}, out))).toEqual({
+        allowed: false,
+        reason: 'recipient_opted_out',
+        retryable: false,
+      });
+    for (const purpose of ['reply', 'notice'] as const)
+      expect(evaluateSend(intent({ purpose }), ctx({}, out)).allowed).toBe(true);
+  });
+
+  it('isOptOut matches the whole message only', () => {
+    for (const t of ['sair', 'SAIR!', ' Parar. ', 'pare', 'Stop']) expect(isOptOut(t)).toBe(true);
+    for (const t of ['vou sair mais cedo', 'pode parar o lembrete das 9h?', '', 'sim'])
+      expect(isOptOut(t)).toBe(false);
   });
 
   it('blocks a stranger for every purpose', () => {

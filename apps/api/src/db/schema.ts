@@ -296,6 +296,8 @@ export const clients = pgTable(
     preferences: jsonb('preferences').$type<ClientPreferences>().notNull().default({ notes: [] }),
     origin: clientOriginEnum('origin').notNull().default('manual'),
     firstContactAt: ts('first_contact_at'),
+    /** Client sent "sair"/"parar": no more reminders or waitlist offers. */
+    optedOutAt: ts('opted_out_at'),
   },
   (t) => [uniqueIndex('clients_professional_phone_uq').on(t.professionalId, t.phone)],
 );
