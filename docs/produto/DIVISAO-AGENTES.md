@@ -1,34 +1,39 @@
 # Bora Marca: divisão do plano entre agentes
 
-> Base: `docs/produto/PLANO-DE-PRODUTO.md`, seção 9 (tarefas 1 a 8). Criado em 13/12/2026.
+> Base: `docs/produto/PLANO-DE-PRODUTO.md`, seções 7 (inventário B-01 a B-44) e 9 (tarefas T1 a T8). Criado em
+> 13/12/2026; redistribuído no mesmo dia para cobrir todo o inventário que só depende de código.
 
 ## Fluxo (sempre na `main`, sem branch e sem PR)
 
-1. Cada agente trabalha **na sua própria pasta** (`C:\FuseDev\boramarca-<agente>`, cópia da `main` sem branch) e **não faz commit nem push**.
-2. Ao terminar uma tarefa, o agente deixa as alterações na pasta e escreve um resumo em `C:\FuseDev\agentes-prompts\<agente>-t<N>.md`, com o que mudou e o que ficou pendente.
-3. **O Claude integra:** traz as alterações para `C:\FuseDev\boramarca` (`main`), revisa, roda `pnpm typecheck`, `pnpm lint`, `pnpm test` e `pnpm build`, faz o commit na `main` e o push. **Cada push na `main` faz deploy.** Commit só de documentação leva `[skip ci]`.
-4. Antes da próxima tarefa, o agente atualiza a sua pasta com `git fetch` e `git checkout --detach origin/main`.
+1. Cada agente trabalha **na sua própria pasta** (`C:\FuseDev\boramarca-<agente>`, HEAD destacado) e percorre **a fila
+   inteira sem parar**: um **commit local** por tarefa, **nunca push**. O resumo de cada tarefa vai para
+   `C:\FuseDev\agentes-prompts\<agente>-resumo.md`, que termina com "FILA CONCLUÍDA".
+2. Os agentes rodam desacoplados da sessão do Claude (`C:\FuseDev\agentes-prompts\rodar-agente.ps1`), então não param
+   quando a sessão fecha.
+3. **O Claude integra:** `git cherry-pick` do commit do agente na `main`, revisa, renumera migração Drizzle se houver
+   conflito, roda `pnpm typecheck && pnpm lint && pnpm test && pnpm build` e faz o push. **Cada push na `main` faz
+   deploy.** Commit só de documentação leva `[skip ci]`.
 
-Regras do código: as de `CLAUDE.md` e de `docs/03-agentes.md` §2. Nada roda na VPS, nada mexe em conta real e nada de segredo no repositório.
+Regras do código: as de `CLAUDE.md` e de `docs/03-agentes.md` §2. Nada roda na VPS, nada mexe em conta real e nada de
+segredo no repositório.
+
+## Estado
+
+Na `main`: T1, T3 (B-05, B-41), T7 (B-31 a B-34), T8 (B-08, B-09). Backup e logs (B-06) já estavam. Pausar a IA (B-21)
+já existe no app.
 
 ## Atribuição
 
-| Agente | Pasta | Fila, na ordem | Por quê |
-|---|---|---|---|
-| **Claude** | `C:\FuseDev\boramarca` (`main`) | T1 `CLAUDE.md` → T3 Proteção do número na Evolution → T2 Adaptador WhatsApp Cloud API; e integra o trabalho dos outros | Todo o `packages/whatsapp` com um só dono |
-| **Codex** (`gpt-6.1-sol`, esforço baixo) | `C:\FuseDev\boramarca-codex` | T4 Link público de agendamento e preços na landing → T5 Sinal por Pix (**só o ADR; espera o Charles aprovar**) | Agenda, salão, painel web e app |
-| **Antigravity** (Gemini 4 Carbon, médio) | `C:\FuseDev\boramarca-antigravity` | T7 Operação e T8 Avaliação da IA (já na `main`) → T6 Relatório de valor (sem migração Drizzle) | Infra, `packages/ia` e o relatório |
+| Agente | Fila, na ordem | Área |
+|---|---|---|
+| **Codex** (`gpt-6.1-sol`, esforço baixo) | T4 (B-11, B-22) → T5 só o ADR (B-12) → B-13 política de falta → B-16 avaliação pós-atendimento → B-17 reativação → B-20 importar CSV → B-42 exportar CSV → B-15 pacotes | Agenda, salão, clientes, painel e app |
+| **Antigravity** (Gemini 4 Carbon, médio) | T6 (B-18) → B-23 páginas por profissão → B-27 central de ajuda → B-26 e-mails do teste → B-29 painel interno → B-28 2FA TOTP → B-35 E2E | Site, relatórios, segurança do painel, E2E |
+| **Claude** | Integra os outros → T2 (B-02, depois da T4) → B-03 templates da Meta → B-04 medidor de mensagens → B-19 onboarding do WhatsApp → B-24 indicação → B-14 Google Agenda | `packages/whatsapp`, cobrança e integração |
 
-## Ordem de execução
+## Fora do alcance dos agentes (Charles e terceiros)
 
-1. **Onda 1:** Claude faz T1, Codex faz T4 e Antigravity faz T7.
-2. **Onda 2:** Claude faz T3, Codex faz T6 e Antigravity faz T8.
-3. **Onda 3:** Claude faz T2. Codex escreve o ADR da T5 e para.
-4. O Claude integra cada tarefa assim que ela termina. T2 entra depois de T4, porque as duas criam migrações Drizzle, e a segunda a entrar regenera a sua.
-5. Depois da aprovação do ADR: implementar a T5.
-
-Itens de cada tarefa (de B-02 a B-41), critérios de aceite e prompts: ver o plano, seção 9.
-
-## Fora do alcance dos agentes (Charles)
-
-Chip e teste real do WhatsApp (B-01), cobrança real no Asaas (B-07), cron e chave age na VPS (B-06), conta Meta Business, jurídico, chaves de push e lojas, repositório público ou privado e a decisão do sinal por Pix.
+Chip e teste real do WhatsApp (B-01), cobrança real no Asaas (B-07), jurídico e encarregado (B-10), vídeos do beta
+(B-25), repositório público ou privado (B-30), chaves de push e aparelhos (B-36), lojas (B-37), chave da Picovoice
+(B-38), aprovação do sinal por Pix antes de implementar a T5, e as decisões de produto da fase 3 (B-39, B-40, B-43,
+B-44). Os templates (B-03) e a Google Agenda (B-14) ficam prontos com o falso e dependem de conta Meta e de app OAuth do
+Google.
