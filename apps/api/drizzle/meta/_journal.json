@@ -85,6 +85,13 @@
       "when": 1797179212850,
       "tag": "0011_opt_out",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797185373813,
+      "tag": "0012_thin_red_wolf",
+      "breakpoints": true
     }
   ]
 }

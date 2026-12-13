@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+
 import { useState, type FormEvent } from 'react';
 import { routes, type AuthTokens } from '@boramarca/shared';
 import { Field, describe } from '@/components/site/Field';
@@ -152,9 +154,9 @@ export function Login({
             </button>
             <p className="text-center text-body-small text-text-muted">
               Ainda não tem conta?{' '}
-              <a href="/cadastro" className="font-semibold text-primary-text underline">
+              <Link href="/cadastro" className="font-semibold text-primary-text underline">
                 Começar grátis
-              </a>
+              </Link>
             </p>
           </form>
         )}

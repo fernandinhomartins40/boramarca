@@ -213,7 +213,7 @@ export default fp<{ overrides?: MessagingOverrides }>(async (app, { overrides = 
   app.agenda.onAppointmentChanged(async (e) => {
     if (e.change === 'created' || e.change === 'rescheduled')
       await m.decisions.expireConflicting(e.professionalId, e.appointment);
-    if (!e.notice?.notifyClient || e.actor !== 'professional') return;
+    if (!e.notice?.notifyClient || !['professional', 'client'].includes(e.actor)) return;
     const kind =
       e.change === 'created'
         ? 'booking_confirmation'
@@ -240,7 +240,7 @@ export default fp<{ overrides?: MessagingOverrides }>(async (app, { overrides = 
       purpose: 'notice',
       author: 'professional',
     });
-    await audit(app.db, e.professionalId, 'professional', 'appointment.client_notified', {
+    await audit(app.db, e.professionalId, e.actor, 'appointment.client_notified', {
       appointmentId: e.appointment.id,
       change: e.change,
     });

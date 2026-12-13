@@ -24,3 +24,5 @@ export * from './billing';
 export * from './signup';
 export * from './routes';
 export * from './theme';
+
+export * from './public-booking';

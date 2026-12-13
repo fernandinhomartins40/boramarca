@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import {
@@ -213,13 +215,13 @@ export function SignupFlow() {
       </button>
       <p className="text-caption text-text-muted">
         {TRIAL_DAYS} dias grátis, sem cartão. Ao criar a conta você aceita os{' '}
-        <a href="/termos" className="underline">
+        <Link href="/termos" className="underline">
           Termos
-        </a>{' '}
+        </Link>{' '}
         e a{' '}
-        <a href="/privacidade" className="underline">
+        <Link href="/privacidade" className="underline">
           Política de privacidade
-        </a>
+        </Link>
         .
       </p>
     </form>

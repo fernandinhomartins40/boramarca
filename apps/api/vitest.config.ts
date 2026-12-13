@@ -11,5 +11,7 @@ export default defineConfig({
     server: { deps: { inline: ['@fastify/autoload'] } },
     testTimeout: 60_000,
     hookTimeout: 60_000,
+    // Keep integration runs bounded on shared developer machines (each file opens DB/Redis pools).
+    maxWorkers: 2,
   },
 });

@@ -432,6 +432,13 @@ commit for só de documentação (`[skip ci]`, sem imagem no GHCR).
 
 ---
 
+## Link público de agendamento (T4 / B-11)
+
+Configurar o `OtpSender` real da API (pendência 3): o remetente padrão recusa o envio.
+Depois, ativar um slug no painel, receber o SMS em telefone de teste, concluir uma reserva
+e conferir a mesma reserva no app. Os testes locais usam remetente falso, Postgres e Redis;
+nenhum SMS real ou aparelho foi utilizado. Ver `produto/AGENDAMENTO-PUBLICO.md`.
+
 ## Limites conhecidos do código (registrados, não exigem pessoa)
 
 Não são pendências humanas; ficam aqui para não se perderem.

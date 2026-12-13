@@ -1,3 +1,10 @@
+import {
+  PLAN_PRICE_CENTS,
+  PLAN_LABELS,
+  TRIAL_DAYS,
+  YEARLY_MONTHS_CHARGED,
+  type Plan,
+} from '@boramarca/shared';
 import Image from 'next/image';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -420,6 +427,47 @@ export default function HomePage() {
       </Section>
 
       {/* 9. Dúvidas */}
+      <Section id="planos" className={gap}>
+        <h2 className={h2}>Planos para sua rotina.</h2>
+        <p className="mt-lg text-text-muted">
+          {TRIAL_DAYS} dias grátis, sem cartão. No anual, pague {YEARLY_MONTHS_CHARGED} meses e use
+          por 12.
+        </p>
+        <div className="mt-xl grid gap-lg md:grid-cols-3">
+          {(['essencial', 'maos_livres', 'salao'] as const satisfies readonly Plan[]).map(
+            (plan) => (
+              <article
+                key={plan}
+                className="flex flex-col rounded-lg border border-border bg-surface p-xl"
+              >
+                <h3 className="text-title font-bold text-text">{PLAN_LABELS[plan]}</h3>
+                <p className="mt-lg text-heading font-bold text-primary">
+                  {((PLAN_PRICE_CENTS[plan] ?? 0) / 100).toLocaleString('pt-BR', {
+                    style: 'currency',
+                    currency: 'BRL',
+                    maximumFractionDigits: 0,
+                  })}
+                  <span className="text-body-small font-normal text-text-muted">
+                    {' '}
+                    / mês{plan === 'salao' ? ' por profissional' : ''}
+                  </span>
+                </p>
+                <p className="mt-lg mb-xl text-text-muted">
+                  {plan === 'essencial'
+                    ? 'Agenda e atendimento com IA no WhatsApp.'
+                    : plan === 'maos_livres'
+                      ? 'Atendimento com IA e aprovação por voz no Modo Balcão.'
+                      : 'Agenda e atendimento para sua equipe.'}
+                </p>
+                <Link href="/cadastro" className={`${btn.base} ${btn.primary} mt-auto w-full`}>
+                  Começar teste grátis <Arrow />
+                </Link>
+              </article>
+            ),
+          )}
+        </div>
+      </Section>
+
       <Section id="duvidas" className={gap}>
         <div className="grid gap-xl lg:grid-cols-[minmax(0,0.4fr)_minmax(0,1fr)]">
           <h2 className={h2}>Antes de começar.</h2>

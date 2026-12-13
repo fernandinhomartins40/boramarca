@@ -1,3 +1,13 @@
+import {
+  PublicBookingParams,
+  PublicBookingProfile,
+  PublicSlotsQuery,
+  PublicBookingRequest,
+  PublicBookingChallenge,
+  PublicBookingConfirm,
+  PublicBookingReceipt,
+  PublicBookingSettings,
+} from './public-booking';
 import type { z } from 'zod';
 import { HealthResponse, IdParams, OkResponse } from './common';
 import { DeleteMeBody, DeleteMeResponse } from './account';
@@ -199,6 +209,52 @@ const crud = <E extends z.ZodType, L extends z.ZodType, C extends z.ZodType, U e
 export const API_PREFIX = '/v1';
 
 export const routes = {
+  publicBooking: {
+    profile: r({
+      method: 'GET',
+      path: '/public/booking/:slug',
+      auth: 'public',
+      params: PublicBookingParams,
+      response: PublicBookingProfile,
+    }),
+    slots: r({
+      method: 'GET',
+      path: '/public/booking/:slug/slots',
+      auth: 'public',
+      params: PublicBookingParams,
+      query: PublicSlotsQuery,
+      response: SlotsResponse,
+    }),
+    request: r({
+      method: 'POST',
+      path: '/public/booking/:slug/request',
+      auth: 'public',
+      params: PublicBookingParams,
+      body: PublicBookingRequest,
+      response: PublicBookingChallenge,
+    }),
+    confirm: r({
+      method: 'POST',
+      path: '/public/booking/:slug/confirm',
+      auth: 'public',
+      params: PublicBookingParams,
+      body: PublicBookingConfirm,
+      response: PublicBookingReceipt,
+    }),
+    settings: r({
+      method: 'GET',
+      path: '/salon/booking-link',
+      auth: 'owner',
+      response: PublicBookingSettings,
+    }),
+    updateSettings: r({
+      method: 'PUT',
+      path: '/salon/booking-link',
+      auth: 'owner',
+      body: PublicBookingSettings,
+      response: PublicBookingSettings,
+    }),
+  },
   system: {
     health: r({ method: 'GET', path: '/health', auth: 'public', response: HealthResponse }),
   },

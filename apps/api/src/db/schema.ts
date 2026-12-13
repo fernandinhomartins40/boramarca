@@ -108,6 +108,7 @@ export const accountDeletionOriginEnum = enumOf(
 export const salons = pgTable('salons', {
   ...base,
   name: text('name').notNull(),
+  bookingSlug: text('booking_slug').unique(),
   plan: planEnum('plan').notNull().default('essencial'),
   timezone: text('timezone').notNull().default(DEFAULT_TIMEZONE),
   // ---- Subscription (docs/COBRANCA.md). A new salon starts a TRIAL_DAYS trial; salons from
