@@ -16,8 +16,8 @@ Regras do código: as de `CLAUDE.md` e de `docs/03-agentes.md` §2. Nada roda na
 | Agente | Pasta | Fila, na ordem | Por quê |
 |---|---|---|---|
 | **Claude** | `C:\FuseDev\boramarca` (`main`) | T1 `CLAUDE.md` → T3 Proteção do número na Evolution → T2 Adaptador WhatsApp Cloud API; e integra o trabalho dos outros | Todo o `packages/whatsapp` com um só dono |
-| **Codex** | `C:\FuseDev\boramarca-codex` | T4 Link público de agendamento e preços na landing → T6 Relatório de valor → T5 Sinal por Pix (**só o ADR; espera o Charles aprovar**) | Agenda, salão, painel web e app |
-| **Antigravity** | `C:\FuseDev\boramarca-antigravity` | T7 Operação (rollback, monitor, limites, homologação; backup e logs já estão na `main`) → T8 Avaliação da IA e roteamento para saúde | Infra e `packages/ia` |
+| **Codex** (`gpt-6.1-sol`, esforço baixo) | `C:\FuseDev\boramarca-codex` | T4 Link público de agendamento e preços na landing → T5 Sinal por Pix (**só o ADR; espera o Charles aprovar**) | Agenda, salão, painel web e app |
+| **Antigravity** (Gemini 4 Carbon, médio) | `C:\FuseDev\boramarca-antigravity` | T7 Operação e T8 Avaliação da IA (já na `main`) → T6 Relatório de valor (sem migração Drizzle) | Infra, `packages/ia` e o relatório |
 
 ## Ordem de execução
 
