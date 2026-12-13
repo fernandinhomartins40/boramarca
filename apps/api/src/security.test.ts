@@ -90,6 +90,34 @@ describe('M5: AI paused', () => {
       }),
     ).toBeNull();
   });
+
+  it('no automatic offer to a client whose conversation the professional took over', async () => {
+    now = new Date(at('09:00'));
+    const t = await connectedPro(app, gw);
+    const bia = await t.addClient('Bia Lima');
+    await t.wrote(bia.id);
+    await t.call('POST', '/v1/waitlist', {
+      clientId: bia.id,
+      preference: { weekdays: [], periods: [] },
+      clientAsked: true,
+    });
+    const slot = {
+      professionalId: t.professionalId,
+      startsAt: at('16:00'),
+      endsAt: at('16:50'),
+      serviceIds: [t.serviceId],
+    };
+    await app.db
+      .update(conversations)
+      .set({ handler: 'human' })
+      .where(eq(conversations.clientId, bia.id));
+    expect(await app.messaging.waitlist.offerNext(slot)).toBeNull();
+    await app.db
+      .update(conversations)
+      .set({ handler: 'ai' })
+      .where(eq(conversations.clientId, bia.id));
+    expect(await app.messaging.waitlist.offerNext(slot)).not.toBeNull();
+  });
 });
 
 describe('M6: switching the AI off', () => {

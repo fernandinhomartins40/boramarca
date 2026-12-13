@@ -428,8 +428,6 @@ painel. O código só foi testado com o Asaas falso (roteiro "Não verificado" e
 
 Não são pendências humanas; ficam aqui para não se perderem.
 
-- Lista de espera: com a IA ligada, uma oferta automática ainda pode sair para um cliente cuja
-  conversa está com o profissional (`docs/revisao-seguranca.md`, M5).
 - Equipe: não há tela de aceitar ou recusar convite; quem entra pelo número convidado cai no espaço
   do dono (M11).
 - Modo Balcão no iPhone: sem leitura do volume de mídia (só Android).

@@ -13,7 +13,14 @@ import {
   type WaitlistPreference,
 } from '@boramarca/shared';
 import type { Tx } from '../../db/client';
-import { appointments, clients, services, waitlistEntries, waitlistOffers } from '../../db/schema';
+import {
+  appointments,
+  clients,
+  conversations,
+  services,
+  waitlistEntries,
+  waitlistOffers,
+} from '../../db/schema';
 import { audit } from '../../lib/audit';
 import { aiActive, loadPro, type Core } from '../../lib/core';
 import { AppError, notFound } from '../../lib/errors';
@@ -134,7 +141,13 @@ export function createWaitlist(core: Core, deps: { outbox: Outbox }) {
             eq(waitlistEntries.professionalId, pid),
             entryId
               ? eq(waitlistEntries.id, entryId)
-              : and(eq(waitlistEntries.status, 'waiting'), notInArray(waitlistEntries.id, tried)),
+              : and(
+                  eq(waitlistEntries.status, 'waiting'),
+                  notInArray(waitlistEntries.id, tried),
+                  // Automatic offers skip whom the professional is talking to (M5) or who said "sair".
+                  sql`not exists(select 1 from ${conversations} cv where cv.client_id = ${waitlistEntries.clientId} and cv.handler = 'human')`,
+                  sql`not exists(select 1 from ${clients} c where c.id = ${waitlistEntries.clientId} and c.opted_out_at is not null)`,
+                ),
           ),
         )
         .orderBy(asc(waitlistEntries.optedInAt));

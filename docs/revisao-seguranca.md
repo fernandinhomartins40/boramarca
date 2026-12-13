@@ -83,7 +83,7 @@ Nenhum.
   sozinha o que foi permitido.
 - **Correção:** checar `aiActive` e `handler` antes de `handleClientReply`. Com a IA pausada, só
   notificar o app (ou encerrar as ofertas abertas ao pausar).
-- **Status: corrigido.** Em `inbound.ts` a checagem de IA pausada/conversa com humano vem antes da lista de espera: o "sim" vira só notificação no app e a oferta continua aberta para o profissional decidir. Com a IA pausada ou desligada, `offerNext` também não faz ofertas automáticas (a oferta manual "Oferecer vaga agora" continua). Teste: `security.test.ts` › "M5: AI paused". Limite: com a IA ligada, uma oferta automática a um cliente cuja conversa está com o profissional ainda sai.
+- **Status: corrigido.** Em `inbound.ts` a checagem de IA pausada/conversa com humano vem antes da lista de espera: o "sim" vira só notificação no app e a oferta continua aberta para o profissional decidir. Com a IA pausada ou desligada, `offerNext` também não faz ofertas automáticas (a oferta manual "Oferecer vaga agora" continua). Teste: `security.test.ts` › "M5: AI paused". Com a IA ligada, a oferta automática também pula quem está com a conversa no profissional ou mandou "sair" (`createOffer`; teste "no automatic offer to a client whose conversation the professional took over").
 
 ### M6. IA desligada volta a responder sozinha quando acaba uma pausa antiga
 - **Arquivo:** `apps/api/src/lib/core.ts:47-49` (`aiActive` ignora `aiEnabled` quando há
