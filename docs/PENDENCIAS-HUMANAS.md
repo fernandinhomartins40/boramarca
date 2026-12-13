@@ -439,6 +439,13 @@ Depois, ativar um slug no painel, receber o SMS em telefone de teste, concluir u
 e conferir a mesma reserva no app. Os testes locais usam remetente falso, Postgres e Redis;
 nenhum SMS real ou aparelho foi utilizado. Ver `produto/AGENDAMENTO-PUBLICO.md`.
 
+## Sinal por Pix (T5 / B-12)
+
+O ADR `ADR-SINAL-PIX.md` está **pendente de aprovação do Charles**. Aprovar modelo
+de recebimento, provedor, titularidade, tarifas, expiração e responsabilidades de
+devolução, com revisão jurídica da política. Esta tarefa entrega só o ADR;
+nenhuma cobrança de sinal ou integração financeira foi implementada.
+
 ## Limites conhecidos do código (registrados, não exigem pessoa)
 
 Não são pendências humanas; ficam aqui para não se perderem.
