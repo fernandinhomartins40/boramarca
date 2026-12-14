@@ -70,16 +70,25 @@ export interface RecipientFacts {
 const PROACTIVE: ReadonlySet<SendPurpose> = new Set(['reminder', 'waitlist_offer']);
 
 const OPT_OUT_WORDS = new Set(['sair', 'parar', 'pare', 'stop', 'descadastrar']);
+const OPT_IN_WORDS = new Set(['voltar', 'voltar a receber', 'quero voltar a receber']);
 
-/** The whole message is an opt-out word ("Sair!", "PARAR"); a sentence that contains one is not. */
-export function isOptOut(text: string): boolean {
-  const t = text
+const normalized = (text: string) =>
+  text
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
     .replace(/[^a-z\s]/g, '')
+    .replace(/\s+/g, ' ')
     .trim();
-  return OPT_OUT_WORDS.has(t);
+
+/** The whole message is an opt-out word ("Sair!", "PARAR"); a sentence that contains one is not. */
+export function isOptOut(text: string): boolean {
+  return OPT_OUT_WORDS.has(normalized(text));
+}
+
+/** The whole message asks to receive reminders again ("Voltar"), after an opt-out. */
+export function isOptIn(text: string): boolean {
+  return OPT_IN_WORDS.has(normalized(text));
 }
 
 export interface GuardContext {

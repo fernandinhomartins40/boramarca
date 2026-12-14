@@ -87,7 +87,7 @@ describe('Prepare seu balcão (Android)', () => {
 
     expect(await screen.findByText(/As notificações estão desligadas/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Continuar' })).toBeDisabled();
-    await fireEvent.press(screen.getByRole('button', { name: 'Abrir ajustes' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Abrir ajustes' }));
     expect(openSettings).toHaveBeenCalled();
   });
 

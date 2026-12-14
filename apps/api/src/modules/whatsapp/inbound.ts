@@ -8,7 +8,7 @@ import {
   HEALTH_PROFESSIONS,
   type WhatsAppStatusResponse,
 } from '@boramarca/shared';
-import { isOptOut, type InboundMessageEvent } from '@boramarca/whatsapp';
+import { isOptIn, isOptOut, type InboundMessageEvent } from '@boramarca/whatsapp';
 import {
   appointments,
   appointmentServices,
@@ -28,6 +28,7 @@ import type { ToolRunner } from '../ai/tools';
 import { publishMessage } from '../conversations/views';
 import type { Notify } from '../devices/notify';
 import type { Waitlist } from '../waitlist/service';
+import type { Outbox } from './send';
 import { hadPastAppointment } from './send';
 
 export interface InboundJob {
@@ -60,7 +61,7 @@ export function statusResponse(
 
 export function createInbound(
   core: Core,
-  deps: { tools: ToolRunner; notify: Notify; waitlist: Waitlist },
+  deps: { tools: ToolRunner; notify: Notify; waitlist: Waitlist; outbox: Outbox },
 ) {
   const { db, bus, queues, gateway } = core;
 
@@ -248,7 +249,17 @@ export function createInbound(
     const text = (m.text ?? m.transcription ?? '').trim();
     if (!text) return notifyApp('empty');
 
-    // "sair"/"parar": stop reminders and waitlist offers for good (B-41); the professional sees it.
+    // "sair"/"parar": stop reminders and waitlist offers (B-41) until the client sends "voltar".
+    // Only the client changes their own consent; the professional sees it. The confirmation is a
+    // reply to what they just wrote, so the guard lets it through even when opted out.
+    const confirm = (reply: string) =>
+      deps.outbox.enqueue({
+        professionalId: pid,
+        clientId: row.client.id,
+        text: reply,
+        purpose: 'reply',
+        author: 'ai',
+      });
     if (isOptOut(text)) {
       await db
         .update(clients)
@@ -257,7 +268,16 @@ export function createInbound(
         })
         .where(eq(clients.id, row.client.id));
       await audit(db, pid, 'client', 'client.opted_out', { clientId: row.client.id });
+      await confirm(
+        'Pronto, você não vai mais receber lembretes nem avisos de vaga. Para voltar, é só mandar VOLTAR.',
+      );
       return notifyApp('opted_out');
+    }
+    if (row.client.optedOutAt && isOptIn(text)) {
+      await db.update(clients).set({ optedOutAt: null }).where(eq(clients.id, row.client.id));
+      await audit(db, pid, 'client', 'client.opted_in', { clientId: row.client.id });
+      await confirm('Combinado, os lembretes voltaram.');
+      return notifyApp('opted_in');
     }
 
     // Step 5: AI off, paused, or the professional took over. Before the waitlist: a "sim" to an

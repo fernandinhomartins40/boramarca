@@ -101,11 +101,11 @@ const clientsModule: FastifyPluginAsync = async (app) => {
 
   route(app, c.update, async (req) =>
     uniquePhone(async () => {
-      const [row] = await db
-        .update(clients)
-        .set(req.body)
-        .where(own(req.scope.professionalId, req.params.id))
-        .returning();
+      const where = own(req.scope.professionalId, req.params.id);
+      // Unknown keys (optedOutAt: consent is the client's) are stripped; nothing left = no change.
+      const [row] = Object.keys(req.body).length
+        ? await db.update(clients).set(req.body).where(where).returning()
+        : await db.select().from(clients).where(where);
       if (!row) throw notFound('Cliente');
       return wire(row);
     }),

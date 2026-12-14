@@ -1,7 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Each test re-imports the module (vi.resetModules): slow under the parallel root `pnpm test`.
 vi.setConfig({ testTimeout: 30_000 });
+// The first import transforms the module cold; pay it once here, not inside the first test.
+beforeAll(async () => {
+  await import('./firebase-phone');
+}, 120_000);
 
 const fb = vi.hoisted(() => ({
   confirm: vi.fn(),

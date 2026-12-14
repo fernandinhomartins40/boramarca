@@ -17,6 +17,8 @@ export const Client = EntityBase.extend({
   preferences: ClientPreferences,
   origin: ClientOrigin,
   firstContactAt: IsoDateTime.nullable(),
+  /** When the client sent "sair" (no reminders or waitlist offers); null after "voltar". Read-only. */
+  optedOutAt: IsoDateTime.nullable().optional(),
 });
 export type Client = z.infer<typeof Client>;
 

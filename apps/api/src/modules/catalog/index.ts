@@ -59,11 +59,10 @@ const catalog: FastifyPluginAsync = async (app) => {
     return wire(row);
   });
   route(app, s.update, async (req) => {
-    const [row] = await db
-      .update(services)
-      .set(req.body)
-      .where(own(req.scope.professionalId, req.params.id))
-      .returning();
+    const where = own(req.scope.professionalId, req.params.id);
+    const [row] = Object.keys(req.body).length
+      ? await db.update(services).set(req.body).where(where).returning()
+      : await db.select().from(services).where(where);
     if (!row) throw notFound('Serviço');
     return wire(row);
   });

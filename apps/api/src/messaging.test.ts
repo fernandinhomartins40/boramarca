@@ -683,7 +683,48 @@ describe('conversations, take over, audio, preview, devices', () => {
         )[0],
     );
     expect(blocked.payload).toMatchObject({ reason: 'recipient_opted_out' });
-    expect(t.sentTo(phone)).toHaveLength(0);
+    expect(t.sentTo(phone).map((s) => s.text)).not.toContain('Lembrete: amanhã às 9h.');
+  });
+
+  it('"sair" is confirmed, shows in the client, the professional cannot undo it, "voltar" can', async () => {
+    const t = await setupPro();
+    const phone = randomPhone();
+    await t.receive(phone, 'Sair');
+    const ack = await waitFor(() => t.sentTo(phone)[0]);
+    expect(ack.text).toContain('VOLTAR');
+    const [c] = await app.db.select().from(clients).where(eq(clients.phone, phone));
+    expect(c!.optedOutAt).not.toBeNull();
+    expect((await t.call('GET', `/v1/clients/${c!.id}`)).json().optedOutAt).toBeTruthy();
+
+    // Consent belongs to the client: a PATCH with optedOutAt does not clear it.
+    const patched = await t.call('PATCH', `/v1/clients/${c!.id}`, { optedOutAt: null });
+    expect(patched.statusCode).toBe(200);
+    expect(patched.json().optedOutAt).toBeTruthy();
+    // An update with nothing valid left is a no-op, not a 500 (clients and services alike).
+    const emptyService = await t.call('PATCH', `/v1/services/${t.serviceId}`, {});
+    expect(emptyService.statusCode).toBe(200);
+    const [still] = await app.db.select().from(clients).where(eq(clients.id, c!.id));
+    expect(still!.optedOutAt).not.toBeNull();
+
+    await t.receive(phone, 'Voltar');
+    await waitFor(() => t.sentTo(phone)[1]);
+    expect(t.sentTo(phone)[1]!.text).toBe('Combinado, os lembretes voltaram.');
+    const [back] = await app.db.select().from(clients).where(eq(clients.id, c!.id));
+    expect(back!.optedOutAt).toBeNull();
+
+    await app.messaging.outbox.enqueue({
+      professionalId: t.professionalId,
+      clientId: c!.id,
+      text: 'Lembrete: amanhã às 9h.',
+      purpose: 'reminder',
+      author: 'ai',
+    });
+    await waitFor(() => t.sentTo(phone)[2]);
+    expect(t.sentTo(phone)[2]!.text).toBe('Lembrete: amanhã às 9h.');
+    const actions = (
+      await app.db.select().from(auditLog).where(eq(auditLog.professionalId, t.professionalId))
+    ).map((a) => a.action);
+    expect(actions).toEqual(expect.arrayContaining(['client.opted_out', 'client.opted_in']));
   });
 
   it('message preview, devices and AI settings', async () => {

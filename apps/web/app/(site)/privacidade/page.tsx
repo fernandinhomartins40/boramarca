@@ -89,7 +89,9 @@ export default function PrivacidadePage() {
         <li>
           <strong>Prestar o serviço</strong> (execução de contrato): mostrar a agenda, responder
           clientes pelo WhatsApp, enviar lembretes, oferecer vagas da lista de espera, anunciar
-          pedidos no Modo Balcão e gerar relatórios do espaço.
+          pedidos no Modo Balcão e gerar relatórios do espaço. Quem é atendido pode parar de receber
+          lembretes e avisos de vaga mandando SAIR no WhatsApp e voltar mandando VOLTAR; o pedido
+          fica registrado e o profissional vê no app.
         </li>
         <li>
           <strong>Entrar na conta</strong> com código enviado por SMS ao seu celular.

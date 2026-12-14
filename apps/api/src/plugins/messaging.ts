@@ -92,7 +92,7 @@ function buildMessaging(core: Core) {
   const tools = createToolRunner(core, { outbox, decisions, notify });
   const reminders = createReminders(core, { outbox });
   const waitlist = createWaitlist(core, { outbox });
-  const inbound = createInbound(core, { tools, notify, waitlist });
+  const inbound = createInbound(core, { tools, notify, waitlist, outbox });
   return { notify, outbox, decisions, tools, inbound, reminders, waitlist };
 }
 export type Messaging = ReturnType<typeof buildMessaging> & {

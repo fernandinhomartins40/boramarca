@@ -4,6 +4,7 @@ import {
   containsLinkShortener,
   decideOutbox,
   evaluateSend,
+  isOptIn,
   isOptOut,
   partitionOutbox,
   readSendGuardConfig,
@@ -70,6 +71,13 @@ describe('who may receive', () => {
     for (const t of ['sair', 'SAIR!', ' Parar. ', 'pare', 'Stop']) expect(isOptOut(t)).toBe(true);
     for (const t of ['vou sair mais cedo', 'pode parar o lembrete das 9h?', '', 'sim'])
       expect(isOptOut(t)).toBe(false);
+  });
+
+  it('isOptIn matches "voltar" as the whole message only', () => {
+    for (const t of ['voltar', 'VOLTAR!', ' Voltar a receber. ', 'quero  voltar a receber'])
+      expect(isOptIn(t)).toBe(true);
+    for (const t of ['quando posso voltar?', 'vou voltar sábado', 'sair', ''])
+      expect(isOptIn(t)).toBe(false);
   });
 
   it('blocks a stranger for every purpose', () => {
