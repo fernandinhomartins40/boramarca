@@ -441,8 +441,6 @@ Não são pendências humanas; ficam aqui para não se perderem.
 - Equipe: não há tela de aceitar ou recusar convite; quem entra pelo número convidado cai no espaço
   do dono (M11).
 - Modo Balcão no iPhone: sem leitura do volume de mídia (só Android).
-- Conversa: o rótulo "IA respondendo" quebra no meio da palavra em telas de 1080×1920 / 420 dpi.
-- Decisões: o cartão "Responder pela notificação" empurra a primeira Decisão para baixo da dobra.
 - Site: `infra/docker/web.Dockerfile` não usa `output: 'standalone'` do Next (imagem de 1,1 GB;
   comentário `shortcut:` no Dockerfile).
 

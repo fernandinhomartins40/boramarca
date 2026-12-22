@@ -177,7 +177,6 @@ export function DecisionsScreen({ decisionId }: { decisionId?: string }) {
             />
           ) : (
             <>
-              <NotificationPermissionCard />
               {pendingItems.map((d) => (
                 <DecisionCard
                   key={d.id}
@@ -189,6 +188,7 @@ export function DecisionsScreen({ decisionId }: { decisionId?: string }) {
                   onOpenConversation={(x) => openConversation(x.conversationId)}
                 />
               ))}
+              <NotificationPermissionCard />
               <Text variant="caption" color="textMuted" align="center">
                 Deslize um cartão para o lado: “Deixa que eu respondo”.
               </Text>

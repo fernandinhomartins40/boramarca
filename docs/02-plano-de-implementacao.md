@@ -408,6 +408,6 @@ O trabalho só está concluído quando tudo abaixo for verdade, verificado por e
 5. A exclusão de conta funciona pelo app e pela página web contra a API local, e o teste confirma que os dados pessoais foram apagados.
 6. A conta de demonstração entra e navega por todas as abas sem WhatsApp pareado.
 7. `apps/mobile/store/` contém todos os arquivos da seção 13.
-8. `docker compose -f infra/docker-compose.prod.yml config` é válido e as imagens da API e do site são construídas.
+8. `docker compose --env-file infra/.env.prod.example -f infra/docker-compose.prod.yml config` é válido (sem `--env-file` falha de propósito para não subir produção sem segredos) e as imagens da API e do site são construídas.
 9. Não há segredo no repositório nem `TODO` sem registro em `docs/PENDENCIAS-HUMANAS.md`.
 10. Cada item da lista "Só uma pessoa consegue fazer" da análise aparece em `docs/PENDENCIAS-HUMANAS.md` com o passo a passo.

@@ -18,6 +18,7 @@ import {
   waitlistEntries,
 } from './db/schema';
 import { zonedToUtc } from './lib/time';
+import { phoneHash } from './modules/auth/account';
 import { FakePush } from './modules/devices/push';
 import { WS_UNAUTHORIZED } from './modules/realtime';
 import { connectedPro, WEBHOOK_SECRET } from './test/connected';
@@ -130,6 +131,7 @@ describe('DELETE /me', () => {
     const [rec] = await app.db
       .select()
       .from(accountDeletions)
+      .where(eq(accountDeletions.phoneHash, phoneHash(app.config.JWT_ACCESS_SECRET, t.phone)))
       .orderBy(sql`${accountDeletions.createdAt} desc`)
       .limit(1);
     expect(rec).toMatchObject({ origin: 'app' });
