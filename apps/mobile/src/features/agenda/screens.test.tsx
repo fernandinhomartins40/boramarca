@@ -3,6 +3,7 @@ import { addDays, format, nextMonday } from 'date-fns';
 import { data } from '@/data';
 import { ids } from '@/data/mock/fixtures';
 import { uid } from '@/data/mock/util';
+import { atMinute, dateOnly, minuteOfDay } from '@/utils/agenda';
 import { AgendaScreen } from './AgendaScreen';
 import { AppointmentDetailScreen } from './AppointmentDetailScreen';
 import { NewAppointmentScreen } from './NewAppointmentScreen';
@@ -43,7 +44,7 @@ describe('Agenda do dia', () => {
     expect(screen.getAllByText('Diego Martins').length).toBeGreaterThan(0);
   });
 
-  it('empty day invites to tell the waitlist', async () => {
+  it('a closed day does not advertise availability or offer the waitlist', async () => {
     jest.spyOn(data.agenda, 'getDay').mockResolvedValue({
       date: format(new Date(), 'yyyy-MM-dd'),
       timezone: 'America/Sao_Paulo',
@@ -53,9 +54,48 @@ describe('Agenda do dia', () => {
       summary: { appointmentsCount: 0, freeSlotsCount: 0, expectedRevenueCents: 0 },
     });
     await render(<AgendaScreen />);
-    expect(await screen.findByText('Você não atende nesse dia.')).toBeTruthy();
+    expect((await screen.findAllByText('Você não atende nesse dia.')).length).toBeGreaterThan(0);
     expect(screen.getByText('0 atendimentos')).toBeTruthy();
-    expect(screen.getByText('Livre pelo resto do dia')).toBeTruthy();
+    expect(screen.queryByText('Livre pelo resto do dia')).toBeNull();
+    expect(screen.queryByText('Ver lista de espera')).toBeNull();
+  });
+
+  it('shows the saved day off without free slots or the waitlist shortcut', async () => {
+    const date = dateOnly(new Date());
+    const day = await data.agenda.getDay(date);
+    jest.spyOn(data.agenda, 'getDay').mockResolvedValue({
+      ...day,
+      workingHours: {
+        id: 'hours',
+        createdAt: '',
+        updatedAt: '',
+        professionalId: ids.professional,
+        weekday: 1,
+        start: '08:00',
+        end: '19:00',
+        lunchStart: null,
+        lunchEnd: null,
+      },
+      appointments: [],
+      timeOff: [
+        {
+          id: 'off',
+          createdAt: '',
+          updatedAt: '',
+          professionalId: ids.professional,
+          startsAt: atMinute(date, 0),
+          endsAt: atMinute(date, 1440),
+          reason: 'Viagem',
+        },
+      ],
+      summary: { appointmentsCount: 0, freeSlotsCount: 0, expectedRevenueCents: 0 },
+    });
+    await render(<AgendaScreen />);
+    expect(await screen.findByText('Folga')).toBeTruthy();
+    expect(screen.getByText('Viagem')).toBeTruthy();
+    expect(screen.queryByText('Livre — toque para marcar')).toBeNull();
+    expect(screen.queryByText('Livre pelo resto do dia')).toBeNull();
+    expect(screen.queryByText('Ver lista de espera')).toBeNull();
   });
 
   it('shows loading, then the error state with retry', async () => {
@@ -67,6 +107,42 @@ describe('Agenda do dia', () => {
     expect(screen.getByLabelText('Carregando a agenda')).toBeTruthy();
     fail(new Error('Sem conexão'));
     expect(await screen.findByText('Não deu para carregar')).toBeTruthy();
+  });
+
+  it('does not describe a partial day off as free time in the Agora card', async () => {
+    const now = new Date();
+    const date = dateOnly(now);
+    const minute = minuteOfDay(now);
+    const day = await data.agenda.getDay(date);
+    jest.spyOn(data.agenda, 'getDay').mockResolvedValue({
+      ...day,
+      workingHours: {
+        id: 'hours',
+        createdAt: '',
+        updatedAt: '',
+        professionalId: ids.professional,
+        weekday: 1,
+        start: '00:00',
+        end: '23:59',
+        lunchStart: null,
+        lunchEnd: null,
+      },
+      appointments: [],
+      timeOff: [
+        {
+          id: 'off',
+          createdAt: '',
+          updatedAt: '',
+          professionalId: ids.professional,
+          startsAt: atMinute(date, Math.max(0, minute - 1)),
+          endsAt: atMinute(date, Math.min(1440, minute + 30)),
+          reason: 'Pausa',
+        },
+      ],
+    });
+    await render(<AgendaScreen />);
+    expect(await screen.findByText(/^Em folga até as/)).toBeTruthy();
+    expect(screen.queryByText('Livre pelo resto do dia')).toBeNull();
   });
 });
 

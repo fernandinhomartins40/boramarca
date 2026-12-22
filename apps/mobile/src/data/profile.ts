@@ -19,6 +19,7 @@ import type {
 } from '@boramarca/shared';
 import { firstName, ids, professional, salon, services, workingHours } from './mock/fixtures';
 import { base, fail, newId, nowIso, reply } from './mock/util';
+import { mockTimeOff as timeOff } from './mock/timeOff';
 
 /**
  * Profile and settings: GET/PATCH /me, AI settings and pause, services, working hours, message
@@ -73,8 +74,6 @@ const aiSettings = (): AiSettings => ({
 function findService(id: Id) {
   return services.find((s) => s.id === id) ?? fail(404, 'NOT_FOUND', 'Serviço não encontrado');
 }
-
-const timeOff: TimeOff[] = [];
 
 const sorted = () => [...services].sort((a, b) => a.position - b.position);
 

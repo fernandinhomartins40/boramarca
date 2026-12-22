@@ -5,6 +5,7 @@ import {
   type AppointmentStatus,
   type AppointmentView,
   type DateOnly,
+  type TimeOff,
   type WorkingHours,
 } from '@boramarca/shared';
 import { salonClock, salonInstant } from './timezone';
@@ -65,11 +66,30 @@ export function busyIntervals(
   date: DateOnly,
   ignoreId?: string,
 ): Interval[] {
-  return appointments
-    .filter(
-      (a) => a.id !== ignoreId && HOLDS_TIME.includes(a.status) && dateOnly(a.startsAt) === date,
-    )
-    .map((a) => ({ start: minuteOfDay(a.startsAt), end: minuteOfDay(a.endsAt) || 24 * 60 }));
+  return intervalsOnDay(
+    appointments.filter((a) => a.id !== ignoreId && HOLDS_TIME.includes(a.status)),
+    date,
+  );
+}
+
+/** Clip UTC ranges to the salon day. Endpoints are exclusive, including midnight. */
+export function intervalsOnDay(
+  ranges: readonly Pick<TimeOff, 'startsAt' | 'endsAt'>[],
+  date: DateOnly,
+): Interval[] {
+  const start = Date.parse(atMinute(date, 0));
+  const end = Date.parse(atMinute(date, 1440));
+  return ranges.flatMap((range) => {
+    const from = Date.parse(range.startsAt);
+    const to = Date.parse(range.endsAt);
+    if (from >= end || to <= start || to <= from) return [];
+    return [
+      {
+        start: from <= start ? 0 : minuteOfDay(range.startsAt),
+        end: to >= end ? 1440 : minuteOfDay(range.endsAt),
+      },
+    ];
+  });
 }
 
 /** Why `[start, start + duration)` can't be booked, or null when it can. */
@@ -182,6 +202,7 @@ export type TimelineRow =
   | { kind: 'freed'; key: string; start: number; appointment: AppointmentView; minutesAgo: number }
   | { kind: 'free'; key: string; start: number }
   | { kind: 'lunch'; key: string; start: number; end: number }
+  | { kind: 'time_off'; key: string; start: number; end: number; reason: string | null }
   | { kind: 'now'; key: string; start: number };
 
 /** A cancellation counts as "recém-vagou" for this long. */
@@ -198,13 +219,26 @@ export function buildTimeline(day: AgendaResponse, now: Date, slotMin: number): 
   const nowMin = minuteOfDay(now);
   const rows: TimelineRow[] = [];
   const freedStarts = new Set<number>();
+  const timeOff = intervalsOnDay(day.timeOff, day.date);
+  const rules: DayRules = {
+    hours: day.workingHours,
+    busy: [...busyIntervals(day.appointments, day.date), ...timeOff],
+  };
+
+  for (const off of day.timeOff) {
+    const interval = intervalsOnDay([off], day.date)[0];
+    if (interval)
+      rows.push({ kind: 'time_off', key: `off-${off.id}`, ...interval, reason: off.reason });
+  }
 
   for (const a of day.appointments) {
-    const start = minuteOfDay(a.startsAt);
+    const interval = intervalsOnDay([a], day.date)[0];
+    if (!interval) continue;
+    const start = interval.start;
     if (a.status === 'cancelled') {
       const ago = Math.floor((now.getTime() - Date.parse(a.updatedAt)) / 60_000);
       const upcoming = isToday ? start > nowMin : !isPast;
-      if (upcoming && ago >= 0 && ago <= FREED_WINDOW_MIN) {
+      if (upcoming && ago >= 0 && ago <= FREED_WINDOW_MIN && !checkBooking(rules, start, slotMin)) {
         rows.push({ kind: 'freed', key: a.id, start, appointment: a, minutesAgo: ago });
         freedStarts.add(start);
       }
@@ -216,7 +250,6 @@ export function buildTimeline(day: AgendaResponse, now: Date, slotMin: number): 
 
   const hours = day.workingHours;
   if (hours) {
-    const rules: DayRules = { hours, busy: busyIntervals(day.appointments, day.date) };
     const step = slotMin <= 30 ? 30 : 60;
     const first = Math.ceil(toMinutes(hours.start) / step) * step;
     for (let s = first; s + slotMin <= toMinutes(hours.end); s += step) {

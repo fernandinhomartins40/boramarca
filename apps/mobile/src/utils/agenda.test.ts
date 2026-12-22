@@ -1,4 +1,9 @@
-import type { AgendaResponse, AppointmentStatus, AppointmentView } from '@boramarca/shared';
+import type {
+  AgendaResponse,
+  AppointmentStatus,
+  AppointmentView,
+  TimeOff,
+} from '@boramarca/shared';
 import {
   atMinute,
   busyIntervals,
@@ -6,6 +11,7 @@ import {
   checkBooking,
   countFreeSlots,
   freeStarts,
+  intervalsOnDay,
   nowAndNext,
   relativeIn,
   toMinutes,
@@ -46,6 +52,38 @@ function appt(
 const rules = (appointments: AppointmentView[]): DayRules => ({
   hours,
   busy: busyIntervals(appointments, DATE),
+});
+
+function timeOff(from: string, to: string): TimeOff {
+  return {
+    id: 'off',
+    professionalId: 'p',
+    createdAt: at('08:00'),
+    updatedAt: at('08:00'),
+    startsAt: from,
+    endsAt: to,
+    reason: 'Viagem',
+  };
+}
+
+describe('salon day intervals', () => {
+  it('clips multi-day time off and excludes adjacent days at midnight', () => {
+    const ranges = [timeOff(atMinute('2026-11-09', 18 * 60), atMinute('2026-11-11', 10 * 60))];
+    expect(intervalsOnDay(ranges, '2026-11-09')).toEqual([{ start: 1080, end: 1440 }]);
+    expect(intervalsOnDay(ranges, DATE)).toEqual([{ start: 0, end: 1440 }]);
+    expect(intervalsOnDay(ranges, '2026-11-11')).toEqual([{ start: 0, end: 600 }]);
+    expect(intervalsOnDay(ranges, '2026-11-12')).toEqual([]);
+    expect(
+      intervalsOnDay([timeOff(atMinute(DATE, 0), atMinute(DATE, 1440))], '2026-11-11'),
+    ).toEqual([]);
+  });
+
+  it('holds the part of an overnight appointment in each day', () => {
+    const overnight = appt('night', '23:30', 'confirmed', 120);
+    expect(busyIntervals([overnight], DATE)).toEqual([{ start: 1410, end: 1440 }]);
+    expect(busyIntervals([overnight], '2026-11-11')).toEqual([{ start: 0, end: 90 }]);
+    expect(busyIntervals([overnight], DATE, 'night')).toEqual([]);
+  });
 });
 
 describe('checkBooking', () => {
@@ -155,6 +193,27 @@ describe('buildTimeline', () => {
     timeOff: [],
     appointments,
     summary: { appointmentsCount: 0, freeSlotsCount: 0, expectedRevenueCents: 0 },
+  });
+
+  it('shows a full day off without offering free or recently cancelled slots', () => {
+    const response = day([appt('cancelled', '17:00', 'cancelled', 50, at('14:45'))]);
+    response.timeOff = [timeOff(atMinute(DATE, 0), atMinute(DATE, 1440))];
+    const rows = buildTimeline(response, new Date(at('14:48')), 50);
+    expect(rows.filter((r) => r.kind === 'time_off')).toEqual([
+      expect.objectContaining({ start: 0, end: 1440, reason: 'Viagem' }),
+    ]);
+    expect(rows.some((r) => r.kind === 'free' || r.kind === 'freed')).toBe(false);
+  });
+
+  it('blocks partial time off and retains appointments already booked inside it', () => {
+    const response = day([appt('ana', '14:00')]);
+    response.timeOff = [timeOff(at('14:00'), at('16:00'))];
+    const rows = buildTimeline(response, new Date(at('08:00')), 50);
+    const free = rows.filter((r) => r.kind === 'free').map((r) => r.start);
+    expect(free).not.toContain(toMinutes('14:00'));
+    expect(free).not.toContain(toMinutes('15:00'));
+    expect(free).toContain(toMinutes('16:00'));
+    expect(rows.some((r) => r.kind === 'appointment' && r.appointment.id === 'ana')).toBe(true);
   });
 
   it('matches reference 04: appointments, now line, free 16:00, Carlos just cancelled', () => {

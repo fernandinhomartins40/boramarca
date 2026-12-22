@@ -23,10 +23,12 @@ import {
   checkBooking,
   countFreeSlots,
   freeStarts,
+  intervalsOnDay,
   minuteOfDay,
   type DayRules,
 } from '@/utils/agenda';
 import { base, dateOf, fail, minutesAgo, newId, nowIso, reply, todayAt, uid } from './mock/util';
+import { mockTimeOff } from './mock/timeOff';
 
 /** Agenda and appointments (prompts 03 and 04). Owner: agent B3; api implementation: D1. */
 export interface AgendaData {
@@ -151,7 +153,7 @@ function dayWindow(date: DateOnly) {
 
 const rulesFor = (date: DateOnly, ignoreId?: string): DayRules => ({
   hours: dayWindow(date),
-  busy: busyIntervals(mockAppointments, date, ignoreId),
+  busy: [...busyIntervals(mockAppointments, date, ignoreId), ...intervalsOnDay(mockTimeOff, date)],
 });
 
 /** Used by the decisions mock to run the action of an answered decision on this agenda. */
@@ -193,14 +195,14 @@ function setStatus(
 export const mockAgenda: AgendaData = {
   async getDay(date) {
     const appointments = mockAppointments
-      .filter((a) => dateOf(a.startsAt) === date)
+      .filter((a) => intervalsOnDay([a], date).length > 0)
       .sort((x, y) => x.startsAt.localeCompare(y.startsAt));
     const counted = appointments.filter((a) => COUNTED.includes(a.status));
     return reply({
       date,
       timezone: 'America/Sao_Paulo',
       workingHours: dayWindow(date),
-      timeOff: [],
+      timeOff: mockTimeOff.filter((off) => intervalsOnDay([off], date).length > 0),
       appointments,
       summary: {
         appointmentsCount: counted.length,

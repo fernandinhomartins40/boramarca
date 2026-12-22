@@ -48,6 +48,9 @@ import {
   nowAndNext,
   relativeIn,
   atMinute,
+  intervalsOnDay,
+  minuteOfDay,
+  toMinutes,
   type TimelineRow,
 } from '@/utils/agenda';
 import { salonClock } from '@/utils/timezone';
@@ -105,7 +108,25 @@ export function AgendaScreen() {
     [day.data, now, slotMin],
   );
   const isToday = date === today;
+  const hours = day.data?.workingHours;
+  const off = day.data ? intervalsOnDay(day.data.timeOff, date) : [];
+  const unavailable =
+    !hours ||
+    off.some((block) => block.start <= toMinutes(hours.start) && block.end >= toMinutes(hours.end));
   const live = day.data && isToday ? nowAndNext(day.data.appointments, now) : null;
+  const nowMinute = minuteOfDay(now);
+  const currentOff = off.find((block) => block.start <= nowMinute && nowMinute < block.end);
+  const freeUntil = Math.min(
+    live?.next ? minuteOfDay(live.next.startsAt) : Infinity,
+    ...off.filter((block) => block.start > nowMinute).map((block) => block.start),
+  );
+  const availability = unavailable
+    ? 'Você não atende nesse dia.'
+    : currentOff
+      ? `Em folga até as ${hhmm(currentOff.end)}`
+      : Number.isFinite(freeUntil)
+        ? `Livre até as ${hhmm(freeUntil)}`
+        : 'Livre pelo resto do dia';
   // Sim/Não right on the agenda: fit-in requests first (reference 04), then any yes/no decision.
   const yesNo = decisions.data?.items.filter((d) => d.options.length === 2) ?? [];
   const decision = yesNo.find((d) => d.type === 'encaixe') ?? yesNo[0];
@@ -236,9 +257,7 @@ export function AgendaScreen() {
                 ) : (
                   <Card variant="primary">
                     <Text variant="title" color="onPrimary">
-                      {live.next
-                        ? `Livre até as ${clock(live.next.startsAt)}`
-                        : 'Livre pelo resto do dia'}
+                      {availability}
                     </Text>
                   </Card>
                 )}
@@ -278,11 +297,9 @@ export function AgendaScreen() {
             {booked.length === 0 ? (
               <EmptyState
                 icon={Calendar}
-                title={
-                  day.data.workingHours ? 'Nenhum cliente marcado.' : 'Você não atende nesse dia.'
-                }
-                message={day.data.workingHours ? 'Que tal avisar sua lista de espera?' : undefined}
-                actionLabel={day.data.workingHours ? 'Ver lista de espera' : undefined}
+                title={unavailable ? 'Você não atende nesse dia.' : 'Nenhum cliente marcado.'}
+                message={!unavailable ? 'Que tal avisar sua lista de espera?' : undefined}
+                actionLabel={!unavailable ? 'Ver lista de espera' : undefined}
                 onAction={() => router.push({ pathname: '/clientes', params: { aba: 'espera' } })}
               />
             ) : null}
@@ -371,6 +388,15 @@ function Row({
           state="lunch"
           title="Almoço"
           rows={Math.max(1, Math.round((row.end - row.start) / 60))}
+        />
+      );
+    case 'time_off':
+      return (
+        <TimeSlot
+          time={hhmm(row.start)}
+          state="lunch"
+          title="Folga"
+          subtitle={row.reason ?? undefined}
         />
       );
     case 'appointment': {
