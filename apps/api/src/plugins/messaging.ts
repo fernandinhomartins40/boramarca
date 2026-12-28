@@ -16,6 +16,7 @@ import { FakeGateway, type WhatsAppGateway } from '@boramarca/whatsapp';
 import { firstName, renderMessage } from '@boramarca/ia';
 import { audit } from '../lib/audit';
 import { createAsaas } from '../lib/asaas';
+import { createSalesPanel } from '../lib/sales-panel';
 import { loadPro, type Core } from '../lib/core';
 import {
   createMailer,
@@ -66,6 +67,8 @@ export interface MessagingOverrides {
   mailTransport?: MailTransport;
   /** HTTP used by the Asaas client (tests: a fake Asaas). */
   asaasFetch?: typeof fetch;
+  /** HTTP used to reach the campaigns panel (tests: a fake that records). */
+  salesFetch?: typeof fetch;
 }
 
 /** Development without LLM keys: every message becomes a Decision ("IA simulada"). */
@@ -178,6 +181,7 @@ export default fp<{ overrides?: MessagingOverrides }>(async (app, { overrides = 
     (config.NODE_ENV === 'test' ? nullTransport(app.log) : velomailTransport(config, app.log));
   const core: Core = {
     asaas: createAsaas(config, app.log, overrides.asaasFetch),
+    sales: createSalesPanel(config, app.log, overrides.salesFetch),
     mail: createMailer(queues, mailTransport),
     mailTemplates: mailTemplates({ site: config.PUBLIC_SITE_URL, support: config.MAIL_REPLY_TO }),
     db: app.db,

@@ -12,6 +12,7 @@ import { notFound } from './errors';
 import type { Mailer } from './mail/mailer';
 import type { MailTemplates } from './mail/templates';
 import type { Queues } from './queues';
+import type { SalesPanel } from './sales-panel';
 
 export interface Log {
   error(obj: object, msg: string): void;
@@ -40,6 +41,8 @@ export interface Core {
   mailTemplates: MailTemplates;
   /** Subscription billing client (docs/COBRANCA.md). */
   asaas: Asaas;
+  /** Campaigns panel: web sign-ups and first payments. */
+  sales: SalesPanel;
 }
 
 export async function loadPro(db: Db, professionalId: string) {

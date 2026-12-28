@@ -99,6 +99,9 @@ const Env = z.object({
   ASAAS_API_KEY: z.string().min(1).optional(),
   /** Same token registered on the Asaas webhook (header asaas-access-token). */
   ASAAS_WEBHOOK_TOKEN: z.string().min(32).max(255).optional(),
+  /** Campaigns panel (lib/sales-panel.ts): web sign-ups and first payments. Without the key: off. */
+  SALES_PANEL_URL: z.url().default('https://painel.fuseagencia.com.br/campanhas/api/vendas/evento'),
+  SALES_PANEL_KEY: z.string().min(1).optional(),
   /** Fuse Control panel secret (32+ characters); shorter or unset: the connector answers 404. */
   FUSE_ADMIN_KEY: z.string().optional(),
   /** Days a charge may stay overdue before the AI and the reminders pause. */

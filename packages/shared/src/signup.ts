@@ -39,6 +39,13 @@ export const SignupRequestBody = z.object({
   email: SignupEmail,
   /** Web sign-up sets it (login by e-mail + password); the app signs up without one. */
   password: Password.optional(),
+  /**
+   * Sent only by the SITE (even empty): the ad that brought the person. Its presence is what lets
+   * the sign-up be reported to the campaigns panel; the app never sends it (store privacy forms).
+   */
+  adSource: z
+    .object({ fbc: z.string().max(300).optional(), campaign: z.string().max(60).optional() })
+    .optional(),
 });
 export type SignupRequestBody = z.infer<typeof SignupRequestBody>;
 

@@ -11,6 +11,7 @@ import {
   TRIAL_DAYS,
 } from '@boramarca/shared';
 import { browserStore } from '@/components/painel/client';
+import { readAdSource } from '@/lib/ad-source';
 import { ApiCallError, callApi, fieldErrors, toE164 } from '@/lib/api';
 import { describe, Field } from './Field';
 import { btn, input } from './ui';
@@ -45,7 +46,9 @@ export function SignupFlow() {
   const [busy, setBusy] = useState(false);
 
   async function send(b: SignupRequestBody) {
-    const r = await callApi(routes.signup.request, { body: b });
+    const r = await callApi(routes.signup.request, {
+      body: { ...b, adSource: readAdSource() },
+    });
     setMasked(r.email);
     setStep('code');
   }

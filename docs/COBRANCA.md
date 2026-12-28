@@ -131,3 +131,16 @@ ou "confirmar recebimento em dinheiro"), trocar de plano (o `PUT` aceitar `value
 - Venda do Premium, cupons, nota fiscal.
 - Sessões já abertas por quem cadastrou o número de outra pessoa não são derrubadas quando o dono real prova o
   celular por SMS (só o login por e-mail é cortado); elas expiram com o refresh token.
+
+## Origem do anúncio e painel de vendas
+
+O site avisa o painel de campanhas da Fuse Agência a cada **cadastro feito pelo site** e no **primeiro pagamento**; o painel
+repassa à Meta (API de Conversões) com e-mail, celular e id da conta em hash. Código: `apps/api/src/lib/sales-panel.ts`.
+
+- O site guarda `fbclid` e `utm_campaign` do link do anúncio por 28 dias no navegador e manda em `adSource` no cadastro.
+- `salons.ad_source` nulo = conta do app ou anterior a 28/12/2026: **nunca é enviada**. O app não manda `adSource`, e por
+  isso as fichas de privacidade das lojas não mudam. Se um dia mandar, atualize as fichas e a política antes.
+- Nada dos clientes do profissional, da agenda, das conversas ou da profissão é enviado.
+- Um aviso de cada tipo por conta (`event_id`): renovação não conta como venda nova.
+- `SALES_PANEL_KEY` em `infra/.env.prod`; vazia = desligado. Falha só vai para o log (`painel de vendas: evento não entregue`).
+- Pedido de oposição do titular: `update salons set ad_source = null where id = '<id>'`.

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { AdSourceCapture } from '@/components/site/AdSourceCapture';
 import { Footer } from '@/components/site/Footer';
 import { Header } from '@/components/site/Header';
 
@@ -11,6 +12,7 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
       >
         Pular para o conteúdo
       </a>
+      <AdSourceCapture />
       <Header />
       {children}
       <Footer />

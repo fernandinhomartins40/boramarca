@@ -16,7 +16,7 @@ export default function PrivacidadePage() {
   return (
     <LegalPage
       title="Política de privacidade"
-      updated="14 de novembro de 2026"
+      updated="28 de dezembro de 2026"
       intro={
         <p>
           Esta política explica como o app e o site <strong>Bora Marca</strong> tratam dados
@@ -78,10 +78,14 @@ export default function PrivacidadePage() {
           segurança e para limitar abusos. Esses registros não guardam o conteúdo das mensagens nem
           telefones.
         </li>
+        <li>
+          Se você chegou por um anúncio nosso: o código do anúncio e da campanha que vem no link.
+          Ele fica no seu navegador por até 28 dias e só é enviado junto com o cadastro.
+        </li>
       </ul>
       <p>
-        Não usamos cookies de publicidade, não rastreamos você entre apps ou sites e não usamos
-        identificador de publicidade.
+        O site não tem cookies de publicidade nem código de rastreamento da Meta. O app não usa
+        identificador de publicidade e não envia dados para medir anúncios.
       </p>
 
       <h2>3. Para que usamos os dados</h2>
@@ -108,8 +112,17 @@ export default function PrivacidadePage() {
           <strong>Cumprir obrigações legais</strong> e comprovar o atendimento de pedidos de
           titulares.
         </li>
+        <li>
+          <strong>Medir nossos anúncios</strong> (legítimo interesse): saber quantos cadastros
+          feitos pelo site e quantas primeiras assinaturas vieram deles. Para isso compartilhamos
+          com a Meta o que está na seção 7. Vale só para contas criadas pelo site a partir de 28 de
+          dezembro de 2026. Para se opor, escreva para <Mail />.
+        </li>
       </ul>
-      <p>Não vendemos dados pessoais e não os usamos para publicidade.</p>
+      <p>
+        Não vendemos dados pessoais. Os dados dos clientes do profissional, a agenda e as conversas{' '}
+        <strong>nunca</strong> são usados para publicidade.
+      </p>
 
       <h2>4. Inteligência artificial</h2>
       <p>
@@ -193,11 +206,18 @@ export default function PrivacidadePage() {
         <li>
           <strong>Hospedagem:</strong> o provedor de servidores onde ficam o banco de dados e a API.
         </li>
+        <li>
+          <strong>Medição de anúncios:</strong> a Meta (Facebook e Instagram), por meio do painel da
+          Fuse Agência, empresa do mesmo grupo. Só para contas criadas pelo site: e-mail, celular e
+          código da conta do profissional, enviados à Meta em forma embaralhada (hash), o aviso de
+          cadastro ou da primeira assinatura, o valor dela e o código do anúncio.
+        </li>
         <li>Autoridades, quando a lei ou uma ordem judicial exigir.</li>
       </ul>
       <p>
         Exigimos desses prestadores proteção dos dados igual ou superior à descrita nesta política,
-        e que os usem só para prestar o serviço contratado.
+        e que os usem só para prestar o serviço contratado. A Meta também trata os dados que recebe
+        conforme a política de privacidade dela.
       </p>
 
       <h2>8. Transferência internacional</h2>

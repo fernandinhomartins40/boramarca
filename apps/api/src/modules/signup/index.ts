@@ -193,6 +193,7 @@ const signup: FastifyPluginAsync = async (app) => {
           .values({
             name: b.salonName,
             trialEndsAt: new Date(now.getTime() + TRIAL_DAYS * 86_400_000),
+            adSource: b.adSource ?? null,
           })
           .returning();
         const [created] = await tx
@@ -216,6 +217,14 @@ const signup: FastifyPluginAsync = async (app) => {
       await core()
         .mail.send({ to: b.email, ...core().mailTemplates.welcome({ name: b.name }) })
         .catch((err: unknown) => req.log.error({ err }, 'welcome mail not queued'));
+      if (b.adSource)
+        void core().sales.notify({
+          event: 'cadastro',
+          salonId: p.salonId,
+          email: b.email,
+          phone: b.phone,
+          adSource: b.adSource,
+        });
       // isNewUser: the app still asks services and hours (name and profession come prefilled).
       return {
         ...app.issueTokens({ professionalId: p.id, salonId: p.salonId, role: p.role }),

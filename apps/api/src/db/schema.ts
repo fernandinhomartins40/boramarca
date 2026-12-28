@@ -125,6 +125,8 @@ export const salons = pgTable('salons', {
   billingEmail: text('billing_email'),
   /** Next charge; for a canceled subscription, the end of what was paid. */
   nextDueDate: date('next_due_date', { mode: 'string' }),
+  /** Web sign-up only: the ad it came from ({} = none). null = app or older account: never reported. */
+  adSource: jsonb('ad_source').$type<{ fbc?: string; campaign?: string }>(),
 });
 
 /** Mirror of the Asaas charges of each salon (idempotent by the Asaas id). */

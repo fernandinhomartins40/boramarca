@@ -13,7 +13,7 @@ import {
   type BillingPlanChoice,
   type BillingSummary,
 } from '@boramarca/shared';
-import { billingEvents, billingPayments, salons } from '../../db/schema';
+import { billingEvents, billingPayments, professionals, salons } from '../../db/schema';
 import type { AsaasPayment } from '../../lib/asaas';
 import { toCents } from '../../lib/asaas';
 import { AppError, notFound } from '../../lib/errors';
@@ -355,6 +355,22 @@ const billing: FastifyPluginAsync = async (app) => {
           await tx.update(salons).set({ nextDueDate: sub.nextDueDate }).where(eq(salons.id, s.id));
       }
     });
+    if (s.adSource && evt.payment && PAID_EVENTS.includes(evt.event)) {
+      const [owner] = await db
+        .select({ email: professionals.email, phone: professionals.phone })
+        .from(professionals)
+        .where(and(eq(professionals.salonId, s.id), eq(professionals.role, 'owner')))
+        .orderBy(professionals.createdAt)
+        .limit(1);
+      if (owner)
+        void core().sales.notify({
+          event: 'compra',
+          salonId: s.id,
+          ...owner,
+          valueCents: toCents(evt.payment.value),
+          adSource: s.adSource,
+        });
+    }
     if (evt.event === 'PAYMENT_OVERDUE') await expireSubscriptions(core(), s.id);
     if (/REFUND|CHARGEBACK|SUBSCRIPTION_(DELETED|INACTIVATED)/.test(evt.event))
       req.log.warn({ event: evt.event, salonId: s.id }, 'cobrança: evento que pede atenção');
