@@ -28,7 +28,8 @@ export default function CreateAccountScreen() {
   const [sending, setSending] = useState(false);
 
   async function send() {
-    const parsed = SignupRequestBody.safeParse({
+    // The app never reports ads (store privacy forms): adSource exists only on the site.
+    const parsed = SignupRequestBody.omit({ adSource: true }).safeParse({
       name,
       salonName,
       profession,
