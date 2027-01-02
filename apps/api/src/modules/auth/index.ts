@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from 'node:crypto';
 import { and, eq, isNull } from 'drizzle-orm';
 import type { FastifyInstance, FastifyPluginAsync } from 'fastify';
 import { automationAllowed, routes, type MeResponse } from '@boramarca/shared';
@@ -33,6 +34,10 @@ export async function loadMe(app: FastifyInstance, professionalId: string): Prom
 
 /** A refresh token reused this soon after its rotation is a race, not theft: no revocation. */
 const REFRESH_RACE_MS = 30_000;
+
+/** One-time code that logs the browser in (`/conectar`, opened by the app). */
+const WEB_LINK_TTL_SECONDS = 5 * 60;
+const webLinkKey = (code: string) => `weblink:${createHash('sha256').update(code).digest('hex')}`;
 
 /** POST /auth/otp/{request,verify}, POST /auth/{refresh,logout}, GET/PATCH/DELETE /me. */
 const auth: FastifyPluginAsync = async (app) => {
@@ -168,6 +173,33 @@ const auth: FastifyPluginAsync = async (app) => {
     if (t && p) await revoke(t.fam, p.id, new Date((t.exp ?? 0) * 1000));
     return { ok: true as const };
   });
+
+  route(app, a.webLink, async (req) => {
+    const code = randomBytes(32).toString('base64url');
+    const pid = req.scope.professionalId;
+    await app.redis.set(webLinkKey(code), pid, 'EX', WEB_LINK_TTL_SECONDS);
+    await audit(app.db, pid, 'professional', 'auth.web_link_created');
+    return {
+      url: `${app.config.PUBLIC_SITE_URL.replace(/\/+$/, '')}/conectar#c=${code}`,
+      expiresAt: new Date(Date.now() + WEB_LINK_TTL_SECONDS * 1000).toISOString(),
+    };
+  });
+
+  route(
+    app,
+    a.webLinkExchange,
+    async (req) => {
+      // GETDEL: of two parallel uses, only one gets the session.
+      const pid = await app.redis.getdel(webLinkKey(req.body.code));
+      const [p] = pid
+        ? await app.db.select().from(professionals).where(eq(professionals.id, pid))
+        : [];
+      if (!p)
+        throw new AppError(400, 'LINK_EXPIRED', 'Este link já foi usado ou venceu. Abra de novo.');
+      return app.issueTokens({ professionalId: p.id, salonId: p.salonId, role: p.role });
+    },
+    otpLimit,
+  );
 
   route(app, a.me, async (req) => loadMe(app, req.scope.professionalId));
 

@@ -1,10 +1,10 @@
 // Store review account (plan section 9): REVIEW_PHONE + REVIEW_OTP open a solo space with sample
-// data and the simulated WhatsApp. Evolution is configured here (as in production) and must never
+// data and the simulated WhatsApp. The engine is configured here (as in production) and must never
 // be called for this account.
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { DEFAULT_TIMEZONE } from '@boramarca/shared';
-import { EvolutionGateway } from '@boramarca/whatsapp';
+import { MotorGateway } from '@boramarca/whatsapp';
 import { buildApp } from './app';
 import { ensureReviewAccount, REVIEW_SALON_NAME } from './db/seed-review';
 import { professionals } from './db/schema';
@@ -17,10 +17,10 @@ vi.setConfig({ testTimeout: 180_000 });
 
 const REVIEW_PHONE = randomPhone();
 const REVIEW_OTP = '246810';
-const EVOLUTION = 'http://evolution.invalid:8085';
+const MOTOR = 'http://motor.invalid:8086';
 
-const evolutionCalls = vi.spyOn(
-  EvolutionGateway.prototype as unknown as { request: () => Promise<unknown> },
+const motorCalls = vi.spyOn(
+  MotorGateway.prototype as unknown as { request: () => Promise<unknown> },
   'request',
 );
 const fetchSpy = vi.spyOn(globalThis, 'fetch');
@@ -30,8 +30,8 @@ let app: Awaited<ReturnType<typeof buildApp>>;
 beforeAll(async () => {
   app = await buildApp(
     testConfig({
-      EVOLUTION_BASE_URL: EVOLUTION,
-      EVOLUTION_API_KEY: 'evolution-key-not-used',
+      MOTOR_BASE_URL: MOTOR,
+      MOTOR_API_KEY: 'motor-key-not-used',
       REVIEW_PHONE,
       REVIEW_OTP,
     }),
@@ -100,9 +100,9 @@ it('logs in, sees sample data, gets and answers a decision, all on the simulated
     demo.sent.some((s) => s.instance === instance && s.toPhone === '+5511999900000'),
   );
 
-  // Evolution never touched: neither the gateway nor any HTTP call to it.
-  expect(evolutionCalls).not.toHaveBeenCalled();
-  expect(fetchSpy.mock.calls.filter(([u]) => String(u).startsWith(EVOLUTION))).toEqual([]);
+  // Engine never touched: neither the gateway nor any HTTP call to it.
+  expect(motorCalls).not.toHaveBeenCalled();
+  expect(fetchSpy.mock.calls.filter(([u]) => String(u).startsWith(MOTOR))).toEqual([]);
 
   // Idempotent: logging in again keeps the same account and what the reviewer did.
   const again = await login();
@@ -121,7 +121,7 @@ it('logs in, sees sample data, gets and answers a decision, all on the simulated
     headers: { authorization: `Bearer ${fresh.json().accessToken}` },
   });
   expect(freshAgenda.json().appointments.length).toBe(5);
-  expect(evolutionCalls).not.toHaveBeenCalled();
+  expect(motorCalls).not.toHaveBeenCalled();
 });
 
 it('the review code never opens an account that is not the review one', async () => {

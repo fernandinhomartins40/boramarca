@@ -22,7 +22,7 @@ export default function CadastroPage() {
           <ul className="mt-xl space-y-sm text-body text-text">
             <li>• Crie a conta com seu celular e e-mail</li>
             <li>• Confirme com o código que chega no e-mail</li>
-            <li>• Baixe o app e entre com o mesmo celular</li>
+            <li>• Confira seus serviços e horários e conecte o WhatsApp</li>
           </ul>
           <p className="mt-xl text-body-small text-text-muted">
             Já tem conta?{' '}

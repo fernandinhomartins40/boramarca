@@ -33,14 +33,22 @@ write_env() {
 }
 get() { grep -E "^$1=" "$ENV_FILE" | tail -1 | cut -d= -f2- || true; }
 
+# Código, RELEASE e MOTOR_TAG andam juntos. MOTOR_TAG é a versão da pasta apps/motor: enquanto ela não muda,
+# o contêiner do WhatsApp não reinicia (versões anteriores ao motor próprio não têm a pasta).
+usar_release() {
+  git reset --hard "$1"
+  write_env RELEASE "$1"
+  MOTOR_TAG=$(git rev-parse --verify --quiet "$1:apps/motor" || true)
+  if [[ $MOTOR_TAG =~ ^[0-9a-f]{40}$ ]]; then write_env MOTOR_TAG "$MOTOR_TAG"; fi
+}
+
 RELEASE_ANTERIOR=$(get RELEASE)
+MOTOR_TAG_ANTERIOR=$(get MOTOR_TAG)
 echo "RELEASE_ANTERIOR=${RELEASE_ANTERIOR}"
 
 echo "=== Sincronizando código (compose e scripts) ==="
 git fetch --prune --force "https://x-access-token:${GHCR_TOKEN}@github.com/${OWNER}/boramarca.git" "+refs/heads/main:refs/remotes/origin/main"
-git reset --hard "$RELEASE"
-
-write_env RELEASE "$RELEASE"
+usar_release "$RELEASE"
 if [[ $FUSE_ADMIN_KEY =~ ^[0-9a-f]{64}$ ]]; then
   write_env FUSE_ADMIN_KEY "$FUSE_ADMIN_KEY"
 fi
@@ -71,15 +79,14 @@ wait_health() {
 rollback_local() {
   if [[ $RELEASE_ANTERIOR =~ ^[0-9a-f]{40}$ ]] && [ "$RELEASE_ANTERIOR" != "$RELEASE" ]; then
     echo "=== Rollback automático na VPS para RELEASE=${RELEASE_ANTERIOR} ==="
-    git reset --hard "$RELEASE_ANTERIOR"
-    write_env RELEASE "$RELEASE_ANTERIOR"
+    usar_release "$RELEASE_ANTERIOR"
     "${C[@]}" up -d --no-build --remove-orphans || true
     if wait_health; then
       echo "OK: rollback local concluído (RELEASE=${RELEASE_ANTERIOR})"
     else
       echo "ERRO: rollback local para RELEASE=${RELEASE_ANTERIOR} também não respondeu ao healthcheck"
       "${C[@]}" ps || true
-      "${C[@]}" logs --tail=40 migrate api web || true
+      "${C[@]}" logs --tail=40 migrate api web motor || true
     fi
   else
     echo "AVISO: sem RELEASE_ANTERIOR válida para rollback automático (atual=${RELEASE_ANTERIOR:-vazia})"
@@ -87,16 +94,19 @@ rollback_local() {
 }
 
 echo "=== Baixando imagens (a VPS não compila) ==="
+# A lista vem do compose da versão pedida (assim o rollback também acha os serviços dela); o whisper é
+# baixado à parte, mais abaixo.
+mapfile -t SERVICOS < <("${C[@]}" config --services | grep -vx whisper)
+[ "${#SERVICOS[@]}" -gt 0 ] || SERVICOS=(web api migrate postgres redis)
 ok=0
 for t in $(seq 1 "$PULL_ATTEMPTS"); do
-  if "${C[@]}" pull web api migrate postgres redis evolution; then ok=1; break; fi
+  if "${C[@]}" pull "${SERVICOS[@]}"; then ok=1; break; fi
   echo "Download falhou (tentativa $t de $PULL_ATTEMPTS); nova tentativa em ${PULL_SLEEP} s"; sleep "$PULL_SLEEP"
 done
 if [ "$ok" != 1 ]; then
   echo "ERRO: não foi possível baixar as imagens"
   if [[ $RELEASE_ANTERIOR =~ ^[0-9a-f]{40}$ ]] && [ "$RELEASE_ANTERIOR" != "$RELEASE" ]; then
-    git reset --hard "$RELEASE_ANTERIOR"
-    write_env RELEASE "$RELEASE_ANTERIOR"
+    usar_release "$RELEASE_ANTERIOR"
   fi
   exit 1
 fi
@@ -111,7 +121,7 @@ fi
 if ! "${C[@]}" up -d --no-build --remove-orphans; then
   echo "ERRO: docker compose up falhou"
   "${C[@]}" ps || true
-  "${C[@]}" logs --tail=40 migrate api web || true
+  "${C[@]}" logs --tail=40 migrate api web motor || true
   rollback_local
   exit 1
 fi
@@ -120,7 +130,7 @@ echo "=== Healthcheck ==="
 if ! wait_health; then
   echo "ERRO: API ou site não responderam ao healthcheck"
   "${C[@]}" ps || true
-  "${C[@]}" logs --tail=40 migrate api web || true
+  "${C[@]}" logs --tail=40 migrate api web motor || true
   rollback_local
   exit 1
 fi
@@ -130,5 +140,6 @@ echo "OK: API e site respondendo"
 echo "=== Limpando versões antigas das imagens do Bora Marca ==="
 docker images --format '{{.Repository}}:{{.Tag}}' | grep "^ghcr.io/${OWNER}/boramarca-" \
   | grep -v -e ":latest$" -e ":${RELEASE}$" ${RELEASE_ANTERIOR:+-e ":${RELEASE_ANTERIOR}$"} \
+    ${MOTOR_TAG:+-e ":${MOTOR_TAG}$"} ${MOTOR_TAG_ANTERIOR:+-e ":${MOTOR_TAG_ANTERIOR}$"} \
   | xargs -r docker rmi 2>/dev/null || true
 echo "=== Deploy concluído (RELEASE=${RELEASE}) ==="

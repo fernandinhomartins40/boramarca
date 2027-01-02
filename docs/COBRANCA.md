@@ -103,7 +103,7 @@ já, existe um caminho por **código de 6 dígitos no e-mail** (Velomail, templa
   conta existe.
 - **Um cadastro por celular e por e-mail confirmado.**
 - **Celular verificado** quando: entra por **SMS** (código próprio ou Firebase), ou o **WhatsApp pareado** na conta é o
-  mesmo número (o número conectado vem da Evolution; o 9º dígito é ignorado na comparação). Se o celular de uma conta
+  mesmo número (o número conectado vem do motor do WhatsApp; o 9º dígito é ignorado na comparação). Se o celular de uma conta
   feita por e-mail é provado por SMS pela primeira vez, o e-mail volta a "aguardando confirmação" e um link novo é
   enviado — assim quem cadastrou o número de outra pessoa perde o login por e-mail.
 

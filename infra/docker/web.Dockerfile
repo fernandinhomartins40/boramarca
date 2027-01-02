@@ -29,15 +29,13 @@ ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_S
     NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=$NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN \
     NEXT_PUBLIC_FIREBASE_PROJECT_ID=$NEXT_PUBLIC_FIREBASE_PROJECT_ID \
     NEXT_PUBLIC_FIREBASE_APP_ID=$NEXT_PUBLIC_FIREBASE_APP_ID
-# shortcut: next.config.ts has no `output: 'standalone'`, so the runtime keeps next's prod
-# node_modules (pnpm deploy); switch to .next/standalone once apps/web enables it.
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile --filter '!@boramarca/mobile'
 RUN pnpm --filter @boramarca/web build
-RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    pnpm --filter @boramarca/web deploy --prod --legacy /out \
- && rm -rf /out/.next && cp -r apps/web/.next /out/.next && rm -rf /out/.next/cache \
- && find /out -name '*.test.ts' -delete
+# output: 'standalone' (next.config.ts) traces only what the server needs; static and public go beside it.
+RUN cp -a apps/web/.next/standalone /out \
+ && cp -a apps/web/.next/static /out/apps/web/.next/static \
+ && cp -a apps/web/public /out/apps/web/public
 
 FROM ${NODE_IMAGE} AS runtime
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
@@ -47,4 +45,4 @@ USER node
 EXPOSE 3000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=5 \
   CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
-CMD ["node", "node_modules/next/dist/bin/next", "start"]
+CMD ["node", "apps/web/server.js"]

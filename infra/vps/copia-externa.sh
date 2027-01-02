@@ -14,7 +14,7 @@
 #   1. lê o ULTIMA_COPIA da origem e recusa cópia sem cifra (cifrado=nao);
 #   2. copia só *.dump.age (o rsync não apaga nada no destino);
 #   3. confere que cada arquivo no destino é um arquivo age (cabeçalho age-encryption.org/v1);
-#   4. com --identidade, decifra o dump mais novo de cada banco e confere o cabeçalho PGDMP do
+#   4. com --identidade, decifra o dump mais novo do banco e confere o cabeçalho PGDMP do
 #      pg_dump (a chave privada nunca vai para a VPS);
 #   5. apaga do destino as cópias com mais de 30 dias (a política de privacidade promete até 30);
 #   6. grava na origem o recibo ULTIMA_COPIA_EXTERNA.
@@ -74,7 +74,7 @@ done < <(find "$DESTINO" -maxdepth 1 -type f -name '*.dump.age' -print0)
 # 4. A cópia abre com a chave do dono e é mesmo um pg_dump?
 RESTAURA=nao_testado
 if [[ -n "$IDENTIDADE" ]]; then
-  for db in boramarca evolution; do
+  for db in boramarca; do
     mais_novo="$(find "$DESTINO" -maxdepth 1 -type f -name "$db-*.dump.age" | sort | tail -n 1)"
     [[ -n "$mais_novo" ]] || fail "nenhuma cópia cifrada de $db em $DESTINO"
     age -d -i "$IDENTIDADE" -o "$TEMP/dump" "$mais_novo" \

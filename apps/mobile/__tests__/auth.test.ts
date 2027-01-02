@@ -2,7 +2,12 @@ import { SUGGESTED_SERVICES } from '@boramarca/shared';
 import { data } from '@/data';
 import { mockWhatsAppState } from '@/data/whatsapp';
 import { formatPhone, maskBrPhone, toE164 } from '@/features/auth/phone';
-import { completeSignUp, suggestedServicesFor } from '@/features/auth/signup';
+import {
+  completeSignUp,
+  startFromKnownProfile,
+  suggestedServicesFor,
+  useSignUpDraft,
+} from '@/features/auth/signup';
 import { redirectFor } from '@/features/auth/useAuthGuard';
 import { pauseUntil } from '@/features/settings/aiStore';
 import {
@@ -109,13 +114,25 @@ it('sign-up retry continues after the last saved service (no duplicates)', async
   expect((await data.profile.listServices()).length).toBe(before + services.length - 2);
 });
 
-it('dev menu simulations drive the WhatsApp mock (prompt 02 situations)', async () => {
-  await runSimulation('whatsapp-code-expired');
-  const code = await data.whatsapp.getPairingCode('+5511987654321');
-  expect(Date.parse(code.expiresAt) - Date.now()).toBeLessThanOrEqual(5000);
-  const next = await data.whatsapp.getPairingCode('+5511987654321');
-  expect(Date.parse(next.expiresAt) - Date.now()).toBeGreaterThan(30_000);
+it('what the account already has is not asked again in the quick sign-up', () => {
+  const draft = useSignUpDraft.getState;
+  draft().reset();
+  // phone-only account: nothing known yet, so the questions start from the beginning
+  startFromKnownProfile({ name: 'Profissional', salonName: 'Meu espaço', professions: [] });
+  expect(draft()).toMatchObject({ step: 1, name: '' });
 
+  startFromKnownProfile({ name: 'Rafa', salonName: 'Barbearia Rafa', professions: ['barbeiro'] });
+  expect(draft()).toMatchObject({
+    step: 3,
+    name: 'Rafa',
+    salonName: 'Barbearia Rafa',
+    services: suggestedServicesFor(['barbeiro']),
+    servicesFor: 'barbeiro',
+  });
+  draft().reset();
+});
+
+it('dev menu simulations drive the WhatsApp mock (prompt 02 situations)', async () => {
   await runSimulation('whatsapp-drop');
   expect((await data.whatsapp.getStatus()).status).toBe('disconnected');
   await runSimulation('whatsapp-pairing-error');

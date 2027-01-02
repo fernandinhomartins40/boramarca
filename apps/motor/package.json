@@ -1,0 +1,14 @@
+{
+  "name": "@boramarca/motor",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env src/main.ts",
+    "motor:build": "cargo build --release --locked --manifest-path motor/Cargo.toml",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "build": "tsc -p tsconfig.json"
+  }
+}

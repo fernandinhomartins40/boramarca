@@ -168,7 +168,7 @@ describe('login by e-mail code', () => {
     const code = await codeIn(f.email);
     const v = await post('/auth/email-code/verify', { phone: f.phone, code });
     expect(v.statusCode, v.body).toBe(200);
-    expect(v.json().isNewUser).toBe(false);
+    expect(v.json().isNewUser).toBe(true); // services and hours still missing
 
     const ghost = phone();
     const g = await post('/auth/email-code/request', { phone: ghost });
@@ -228,7 +228,7 @@ describe('web login by e-mail + password', () => {
       password: 'segredo123',
     });
     expect(ok.statusCode, ok.body).toBe(200);
-    expect(ok.json()).toMatchObject({ accessToken: expect.any(String), isNewUser: false });
+    expect(ok.json()).toMatchObject({ accessToken: expect.any(String), isNewUser: true });
     const wrong = await post('/auth/password/login', { email: f.email, password: 'outrasenha' });
     const unknown = await post('/auth/password/login', { email: email(), password: 'segredo123' });
     expect([wrong.statusCode, unknown.statusCode]).toEqual([400, 400]);

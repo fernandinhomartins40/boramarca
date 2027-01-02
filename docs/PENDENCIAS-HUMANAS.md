@@ -148,7 +148,7 @@ comercial de Brasília.
 ## 7. Cópias de segurança e logs de 30 dias
 
 - **Cópia diária — feito (21/11/2026):** `/opt/boramarca-backups/backup.sh` (no repositório:
-  `infra/vps/backup.sh`), cron do root às 03:40, `pg_dump -Fc` dos bancos `boramarca` e `evolution`,
+  `infra/vps/backup.sh`), cron do root às 03:40, `pg_dump -Fc` do banco `boramarca`,
   guarda 14 dias. Primeira cópia conferida.
 
 - **Código pronto (11/12/2026):** cifra com age no `backup.sh`, cópia fora da VPS
@@ -168,21 +168,14 @@ Falta (no servidor):
 Tudo foi testado com WhatsApp simulado (`scripts/verificar-fluxo.mjs` e a suíte da API). Falta o
 número real. Pode começar local (`pnpm dev:infra`) e repetir na produção.
 
-1. **Fixtures reais:** com a Evolution local (`http://localhost:8085`, deve mostrar
-   `"version":"2.3.7"`) e um receptor de webhook na porta 3999, crie uma instância de teste,
-   pareie pelo `/manager` e capture `messages.upsert` de: texto, áudio de voz, mensagem em grupo,
-   status e uma enviada pelo próprio número (`fromMe`). Troque telefones por números fictícios,
-   zere `apikey`, encurte o `base64` e substitua os arquivos
-   `packages/whatsapp/test/fixtures/messages-upsert-*.json`. `pnpm --filter @boramarca/whatsapp test`
-   deve continuar passando. Apague a instância no fim (`DELETE /instance/delete/<nome>`).
-2. **Código de pareamento (sem QR):** numa instância nova, `GET /instance/connect/<nome>?number=55DDDNUMERO`
-   devolve `pairingCode` de 8 caracteres; digitá-lo em WhatsApp → Aparelhos conectados → Conectar
-   com número de telefone conecta.
-3. **Pela API:** em `apps/api/.env`, `WHATSAPP_WEBHOOK_SECRET` (16+ caracteres) e
-   `PUBLIC_API_URL=http://host.docker.internal:3333`. `POST /v1/whatsapp/session`
-   `{ "riskAccepted": true }`, depois `GET /v1/whatsapp/qr` (ou
-   `GET /v1/whatsapp/pairing-code?phone=+55...`). No app (`EXPO_PUBLIC_DATA_SOURCE=api`), parear
-   pelos dois caminhos: código no mesmo celular e QR com outro celular.
+1. **Motor local:** compile e suba o motor (`apps/motor/README.md`). Em `apps/api/.env`, preencha
+   `MOTOR_BASE_URL=http://127.0.0.1:8086`, `MOTOR_API_KEY` e `WHATSAPP_WEBHOOK_SECRET` iguais aos de
+   `apps/motor/.env`.
+2. **Código no mesmo celular:** no app, "Conectar" abre a página já com a conta; gere o código e
+   digite em WhatsApp → Aparelhos conectados → Conectar com número de telefone. O app deve mostrar
+   "Pronto! Seu WhatsApp está conectado.".
+3. **QR no computador:** em `/painel/whatsapp`, ler o QR com o celular. Depois reinicie o motor: o
+   número deve voltar sozinho, sem parear de novo.
 4. **Fluxo do PDF:** com expediente e um serviço cadastrados, mande "tem horário hoje à tarde?" de
    outro celular. Deve surgir uma Decisão; responda (`POST /v1/decisions/:id/answer` ou pelo app) e
    confira a confirmação no cliente com "digitando..." de 2 a 8 s antes. Uma Decisão sem resposta
@@ -198,11 +191,8 @@ número real. Pode começar local (`pnpm dev:infra`) e repetir na produção.
 8. **Painel web com dados reais:** num espaço com dois ou mais profissionais, responder pelo painel
    uma Decisão de outra pessoa e arrastar um atendimento com "Avisar o cliente" marcado; conferir
    que a mensagem chega ao cliente certo.
-9. **Exclusão da instância:** confira se `DELETE /instance` da Evolution v2.3.7 apaga tudo da
-   instância no banco `evolution` e no Redis db 6 (a revisão de segurança não conseguiu verificar).
-   Ex.: antes e depois da exclusão de uma conta de teste,
-   `select count(*) from evolution_api."Instance" where name = '<instância>'` e
-   `redis-cli -n 6 --scan --pattern '*<instância>*'`.
+9. **Exclusão da conta:** ao excluir uma conta de teste conectada, o Bora Marca some de "Aparelhos
+   conectados" no celular e a pasta do número some do volume do motor.
 
 **Conferir:** cada passo acima com o resultado descrito; nenhum envio fora da guarda no
 `audit_log`.
@@ -426,6 +416,9 @@ primeira fatura (ou estorne depois) e confira em Asaas → Webhooks → Logs as 
 painel. O código só foi testado com o Asaas falso (roteiro "Não verificado" em `docs/COBRANCA.md`).
 
 ## 20. Reinstalar o script de deploy na VPS
+
+**Obrigatório antes de publicar a troca da Evolution pelo motor próprio:** o script instalado hoje na VPS
+ainda baixa a Evolution e para com erro (sem mudar nada no ar) depois da troca.
 
 O rollback automático dentro da VPS (e a linha `RELEASE_ANTERIOR` que o `deploy.yml` usa) só vale
 depois de copiar a versão nova: `scp infra/vps/boramarca-deploy digiurban-vps:/usr/local/bin/boramarca-deploy`

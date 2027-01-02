@@ -47,7 +47,45 @@ describe('auth: OTP + JWT', () => {
     expect((await verify(phone, code)).json().code).toBe('OTP_EXPIRED');
     // Second login (dev code) finds the same account.
     const again = OtpVerifyResponse.parse((await verify(phone, '123456')).json());
-    expect(again.isNewUser).toBe(false);
+    expect(again.isNewUser).toBe(true); // no services nor hours yet: the quick sign-up goes on
+    const auth = { authorization: `Bearer ${again.accessToken}` };
+    const hours = { weekday: 1, start: '09:00', end: '18:00', lunchStart: null, lunchEnd: null };
+    const put = await app.inject({
+      method: 'PUT',
+      url: '/v1/working-hours',
+      headers: auth,
+      payload: { items: [hours] },
+    });
+    expect(put.statusCode, put.body).toBe(200);
+    const ready = OtpVerifyResponse.parse((await verify(phone, '123456')).json());
+    expect(ready.isNewUser).toBe(false);
+  });
+
+  it('web link: opens one session, once, for the same professional', async () => {
+    const phone = randomPhone();
+    await request(phone);
+    const t = OtpVerifyResponse.parse((await verify(phone, '123456')).json());
+    const link = () =>
+      app.inject({
+        method: 'POST',
+        url: '/v1/auth/web-link',
+        headers: { authorization: `Bearer ${t.accessToken}` },
+      });
+    const exchange = (code: string) =>
+      app.inject({ method: 'POST', url: '/v1/auth/web-link/exchange', payload: { code } });
+    const { url } = (await link()).json() as { url: string };
+    expect(url).toMatch(/\/conectar#c=[\w-]{43}$/);
+    const code = url.split('#c=')[1]!;
+    const both = await Promise.all([exchange(code), exchange(code)]);
+    expect(both.map((r) => r.statusCode).sort()).toEqual([200, 400]);
+    const won = both.find((r) => r.statusCode === 200)!.json() as { accessToken: string };
+    expect(app.verifyAccess(won.accessToken)).toMatchObject({
+      professionalId: app.verifyAccess(t.accessToken).professionalId,
+    });
+    expect((await exchange(code)).json().code).toBe('LINK_EXPIRED');
+    expect(
+      (await app.inject({ method: 'POST', url: '/v1/auth/web-link' })).statusCode, // no login
+    ).toBe(401);
   });
 
   it('resend cooldown', async () => {

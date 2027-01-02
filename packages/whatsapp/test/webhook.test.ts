@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { jidToE164, parseEvolutionWebhook } from '../src';
+import { jidToE164, parseWebhookBody } from '../src';
 
 const fixture = (name: string): unknown =>
   JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', `${name}.json`), 'utf8'));
 
-describe('parseEvolutionWebhook — messages.upsert', () => {
+describe('parseWebhookBody — messages.upsert', () => {
   it('text from a client', () => {
-    expect(parseEvolutionWebhook(fixture('messages-upsert-text'))).toEqual({
+    expect(parseWebhookBody(fixture('messages-upsert-text'))).toEqual({
       type: 'message',
       instance: 'bm-demo-prof',
       kind: 'text',
@@ -24,7 +24,7 @@ describe('parseEvolutionWebhook — messages.upsert', () => {
   });
 
   it('audio with base64 and mimetype', () => {
-    const e = parseEvolutionWebhook(fixture('messages-upsert-audio'));
+    const e = parseWebhookBody(fixture('messages-upsert-audio'));
     expect(e).toMatchObject({
       type: 'message',
       kind: 'audio',
@@ -47,7 +47,7 @@ describe('parseEvolutionWebhook — messages.upsert', () => {
     ['messages-upsert-image', 'unsupported'],
     ['messages-upsert-lid-unresolved', 'unknown_sender'],
   ])('%s is ignored (%s)', (name, reason) => {
-    expect(parseEvolutionWebhook(fixture(name))).toMatchObject({
+    expect(parseWebhookBody(fixture(name))).toMatchObject({
       type: 'message',
       ignored: true,
       ignoredReason: reason,
@@ -55,15 +55,15 @@ describe('parseEvolutionWebhook — messages.upsert', () => {
   });
 
   it('group message never exposes the participant as sender', () => {
-    expect(parseEvolutionWebhook(fixture('messages-upsert-group'))).toMatchObject({
+    expect(parseWebhookBody(fixture('messages-upsert-group'))).toMatchObject({
       fromPhone: null,
     });
   });
 });
 
-describe('parseEvolutionWebhook — session events', () => {
-  it('qrcode.updated (captured from Evolution v2.3.7)', () => {
-    expect(parseEvolutionWebhook(fixture('qrcode-updated'))).toMatchObject({
+describe('parseWebhookBody — session events', () => {
+  it('qrcode.updated with a code', () => {
+    expect(parseWebhookBody(fixture('qrcode-updated'))).toMatchObject({
       type: 'qr',
       instance: 'a2-capture-test',
       qr: expect.stringMatching(/^2@/),
@@ -73,12 +73,12 @@ describe('parseEvolutionWebhook — session events', () => {
   });
 
   it('connection.update connecting / close (captured)', () => {
-    expect(parseEvolutionWebhook(fixture('connection-update-connecting'))).toMatchObject({
+    expect(parseWebhookBody(fixture('connection-update-connecting'))).toMatchObject({
       type: 'connection',
       status: 'connecting',
       reasonCode: 200,
     });
-    expect(parseEvolutionWebhook(fixture('connection-update-close'))).toMatchObject({
+    expect(parseWebhookBody(fixture('connection-update-close'))).toMatchObject({
       type: 'connection',
       status: 'disconnected',
       reasonCode: 401,
@@ -87,7 +87,7 @@ describe('parseEvolutionWebhook — session events', () => {
   });
 
   it('connection.update open carries phone and profile', () => {
-    expect(parseEvolutionWebhook(fixture('connection-update-open'))).toEqual({
+    expect(parseWebhookBody(fixture('connection-update-open'))).toEqual({
       type: 'connection',
       instance: 'bm-demo-prof',
       status: 'connected',
@@ -100,7 +100,7 @@ describe('parseEvolutionWebhook — session events', () => {
   });
 
   it('QR limit reached becomes a qr event with no code', () => {
-    const e = parseEvolutionWebhook({
+    const e = parseWebhookBody({
       event: 'qrcode.updated',
       instance: 'x',
       data: { message: 'QR code limit reached, please login again', statusCode: 500 },
@@ -109,13 +109,13 @@ describe('parseEvolutionWebhook — session events', () => {
   });
 
   it('unknown events and garbage are ignored without throwing', () => {
-    expect(parseEvolutionWebhook({ event: 'chats.upsert', instance: 'x', data: [] })).toEqual({
+    expect(parseWebhookBody({ event: 'chats.upsert', instance: 'x', data: [] })).toEqual({
       type: 'ignored',
       instance: 'x',
       event: 'chats.upsert',
     });
-    expect(parseEvolutionWebhook('nope')).toEqual({ type: 'ignored', instance: null, event: null });
-    expect(parseEvolutionWebhook({ event: 'messages.upsert', instance: 'x', data: {} }).type).toBe(
+    expect(parseWebhookBody('nope')).toEqual({ type: 'ignored', instance: null, event: null });
+    expect(parseWebhookBody({ event: 'messages.upsert', instance: 'x', data: {} }).type).toBe(
       'ignored',
     );
   });

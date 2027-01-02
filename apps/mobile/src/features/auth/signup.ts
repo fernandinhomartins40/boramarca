@@ -63,6 +63,28 @@ export const useSignUpDraft = create<DraftStore>()(
 );
 
 /**
+ * What we already know is not asked again: with name and profession in hand, the quick sign-up
+ * opens on the services, already suggested. Without a profession it stays on the first question.
+ */
+export function startFromKnownProfile(known: {
+  name: string;
+  salonName: string;
+  professions: Profession[];
+}) {
+  if (!known.name.trim() || known.professions.length === 0) return;
+  useSignUpDraft.getState().patch({
+    ...known,
+    services: suggestedServicesFor(known.professions),
+    servicesFor: professionsKey(known.professions),
+    step: 3,
+  });
+}
+
+/** Identifies the professions a service list was suggested for. */
+export const professionsKey = (professions: readonly Profession[]) =>
+  [...professions].sort().join(',');
+
+/**
  * Sends the quick sign-up: profile (PATCH /me), week (PUT /working-hours), then one
  * POST /services per chosen service — the server's sign-up does not create suggested services.
  */

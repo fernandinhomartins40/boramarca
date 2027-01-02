@@ -1,13 +1,12 @@
 import type { WhatsAppStatus } from '@boramarca/shared';
-import { parseEvolutionWebhook } from './evolution-webhook';
 import { toProviderNumber } from './phone';
 import {
   WhatsAppGatewayError,
-  type CreateSessionOptions,
   type GatewayStatus,
   type WebhookEvent,
   type WhatsAppGateway,
 } from './types';
+import { parseWebhookBody } from './webhook';
 
 export interface Clock {
   now(): Date;
@@ -37,7 +36,6 @@ export class FakeClock implements Clock {
 interface FakeSession {
   status: WhatsAppStatus;
   phone: string | null;
-  options: CreateSessionOptions;
   qrCount: number;
   connectAt: number | null;
 }
@@ -68,8 +66,8 @@ export interface FakeInbound {
 }
 
 /**
- * In-memory gateway for tests and the store demo account. Webhooks are produced in the real
- * Evolution format and delivered to `onWebhook` handlers, so `parseWebhook` runs as in production.
+ * In-memory gateway for tests and the store demo account. Webhooks are produced in the engine's
+ * format and delivered to `onWebhook` handlers, so `parseWebhook` runs as in production.
  */
 export class FakeGateway implements WhatsAppGateway {
   readonly clock: Clock;
@@ -111,17 +109,14 @@ export class FakeGateway implements WhatsAppGateway {
     return s;
   }
 
-  async createSession(instance: string, options: CreateSessionOptions) {
-    const existing = this.sessions.get(instance);
-    if (existing) existing.options = options;
-    else
-      this.sessions.set(instance, {
-        status: 'disconnected',
-        phone: null,
-        options,
-        qrCount: 0,
-        connectAt: null,
-      });
+  async createSession(instance: string) {
+    if (this.sessions.has(instance)) return;
+    this.sessions.set(instance, {
+      status: 'disconnected',
+      phone: null,
+      qrCount: 0,
+      connectAt: null,
+    });
   }
 
   private startPairing(s: FakeSession) {
@@ -218,7 +213,7 @@ export class FakeGateway implements WhatsAppGateway {
     await this.clock.sleep(durationMs);
   }
 
-  /** Delivers an inbound message as Evolution would (messages.upsert) and returns the raw body. */
+  /** Delivers an inbound message as the engine would (messages.upsert) and returns the raw body. */
   async injectInbound(instance: string, msg: FakeInbound) {
     this.session(instance);
     const digits = toProviderNumber(msg.fromPhone);
@@ -249,6 +244,6 @@ export class FakeGateway implements WhatsAppGateway {
   }
 
   parseWebhook(body: unknown): WebhookEvent {
-    return parseEvolutionWebhook(body);
+    return parseWebhookBody(body);
   }
 }

@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
-import { API_PREFIX, routes, WHATSAPP_WEBHOOK_SECRET_HEADER } from '@boramarca/shared';
+import { routes, WHATSAPP_WEBHOOK_SECRET_HEADER } from '@boramarca/shared';
 import { WhatsAppGatewayError } from '@boramarca/whatsapp';
 import { whatsappSessions } from '../../db/schema';
 import { audit } from '../../lib/audit';
@@ -10,7 +10,7 @@ import { AppError } from '../../lib/errors';
 import { realtimeEvent } from '../../lib/event-bus';
 import { route } from '../../lib/route';
 import { phoneProvenByWhatsApp } from '../signup/phone';
-import { DEMO_INSTANCE_PREFIX } from './gateway';
+import { DEMO_INSTANCE_PREFIX, REAL_INSTANCE_PREFIX } from './gateway';
 import { statusResponse } from './inbound';
 
 const digest = (s: string) => createHash('sha256').update(s).digest();
@@ -64,7 +64,7 @@ const whatsapp: FastifyPluginAsync = async (app) => {
     const pid = req.scope.professionalId;
     const isDemo =
       Boolean(config.REVIEW_PHONE) && (await loadPro(db, pid)).p.phone === config.REVIEW_PHONE;
-    const instanceName = `${isDemo ? DEMO_INSTANCE_PREFIX : 'bm-'}${pid}`;
+    const instanceName = `${isDemo ? DEMO_INSTANCE_PREFIX : REAL_INSTANCE_PREFIX}${pid}`;
     const [s] = await db
       .insert(whatsappSessions)
       .values({ professionalId: pid, instanceName, phone: req.body.phone ?? null })
@@ -78,15 +78,9 @@ const whatsapp: FastifyPluginAsync = async (app) => {
         },
       })
       .returning();
-    const secret = config.WHATSAPP_WEBHOOK_SECRET;
-    if (!secret && config.NODE_ENV === 'production')
+    if (!config.WHATSAPP_WEBHOOK_SECRET && config.NODE_ENV === 'production')
       throw new AppError(503, 'WEBHOOK_NOT_CONFIGURED', 'WhatsApp indisponível no momento');
-    await gw(() =>
-      gateway().createSession(s!.instanceName, {
-        webhookUrl: `${config.PUBLIC_API_URL ?? 'http://localhost:3333'}${API_PREFIX}/webhooks/whatsapp/${s!.instanceName}`,
-        webhookSecret: secret ?? 'dev-webhook-secret',
-      }),
-    );
+    await gw(() => gateway().createSession(s!.instanceName));
     await audit(db, pid, 'professional', 'whatsapp.session_created', {
       riskAccepted: true,
       demo: isDemo,
@@ -122,14 +116,25 @@ const whatsapp: FastifyPluginAsync = async (app) => {
       if (changed && g.status === 'connected' && g.phone)
         await phoneProvenByWhatsApp(app.messaging.core, s.professionalId, g.phone);
       return statusResponse(row, g);
-    } catch {
-      return statusResponse(s);
+    } catch (err) {
+      // The engine does not know this number (e.g. it was linked before the engine changed).
+      const gone = err instanceof WhatsAppGatewayError && err.code === 'not_found';
+      return statusResponse(
+        gone && s.status !== 'disconnected' ? await setStatus(s.id, { status: 'disconnected' }) : s,
+      );
     }
   });
 
   route(app, w.deleteSession, async (req) => {
     const s = await requireSession(req.scope.professionalId);
-    await gw(() => gateway().disconnect(s.instanceName));
+    await gw(async () => {
+      try {
+        await gateway().disconnect(s.instanceName);
+      } catch (err) {
+        // Nothing to unlink: already what the professional wants.
+        if (!(err instanceof WhatsAppGatewayError && err.code === 'not_found')) throw err;
+      }
+    });
     await setStatus(s.id, { status: 'disconnected' });
     await audit(db, s.professionalId, 'professional', 'whatsapp.disconnected');
     return { ok: true as const };

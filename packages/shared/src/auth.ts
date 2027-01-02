@@ -64,7 +64,10 @@ export const AuthTokens = z.object({
 export type AuthTokens = z.infer<typeof AuthTokens>;
 
 export const OtpVerifyResponse = AuthTokens.extend({
-  /** True when the phone had no account: the app goes to the quick sign-up. */
+  /**
+   * True while the account was not set up (new, or created on the site without services and hours):
+   * the app goes to the quick sign-up.
+   */
   isNewUser: z.boolean(),
 });
 export type OtpVerifyResponse = z.infer<typeof OtpVerifyResponse>;
@@ -76,6 +79,16 @@ export const RefreshBody = z.object({ refreshToken: z.string().min(1) });
 export type RefreshBody = z.infer<typeof RefreshBody>;
 export const RefreshResponse = AuthTokens;
 export type RefreshResponse = z.infer<typeof RefreshResponse>;
+
+// ---- POST /auth/web-link: one-time address the app opens in the browser, already logged in, to
+// connect the WhatsApp (`/conectar`). POST /auth/web-link/exchange: the page trades its code for a
+// session. The code works once, for 5 minutes, and travels in the URL fragment (never in logs).
+export const WebLinkResponse = z.object({ url: z.url(), expiresAt: IsoDateTime });
+export type WebLinkResponse = z.infer<typeof WebLinkResponse>;
+export const WebLinkExchangeBody = z.object({ code: z.string().min(20).max(100) });
+export type WebLinkExchangeBody = z.infer<typeof WebLinkExchangeBody>;
+export const WebLinkExchangeResponse = AuthTokens;
+export type WebLinkExchangeResponse = z.infer<typeof WebLinkExchangeResponse>;
 
 // ---- GET /me
 export const MeResponse = z.object({

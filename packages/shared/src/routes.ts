@@ -63,6 +63,9 @@ import {
   OtpVerifyResponse,
   RefreshBody,
   RefreshResponse,
+  WebLinkExchangeBody,
+  WebLinkExchangeResponse,
+  WebLinkResponse,
 } from './auth';
 import {
   Client,
@@ -241,6 +244,19 @@ export const routes = {
       auth: 'public',
       body: RefreshBody,
       response: OkResponse,
+    }),
+    webLink: r({
+      method: 'POST',
+      path: '/auth/web-link',
+      auth: 'jwt',
+      response: WebLinkResponse,
+    }),
+    webLinkExchange: r({
+      method: 'POST',
+      path: '/auth/web-link/exchange',
+      auth: 'public',
+      body: WebLinkExchangeBody,
+      response: WebLinkExchangeResponse,
     }),
     me: r({ method: 'GET', path: '/me', auth: 'jwt', response: MeResponse }),
     updateMe: r({

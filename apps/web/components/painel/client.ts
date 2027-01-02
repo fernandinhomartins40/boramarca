@@ -14,10 +14,10 @@ const KEY = 'boramarca.painel.sessao';
 
 // shortcut: tokens live in localStorage (readable by any script on the origin); move to an
 // httpOnly cookie behind a same-origin proxy if the panel ever loads third-party scripts.
-export const browserStore: TokenStore = {
+const storeIn = (storage: () => Storage): TokenStore => ({
   get() {
     try {
-      const parsed = AuthTokens.safeParse(JSON.parse(localStorage.getItem(KEY) ?? 'null'));
+      const parsed = AuthTokens.safeParse(JSON.parse(storage().getItem(KEY) ?? 'null'));
       return parsed.success ? parsed.data : null;
     } catch {
       return null;
@@ -25,13 +25,16 @@ export const browserStore: TokenStore = {
   },
   set(tokens) {
     try {
-      if (tokens) localStorage.setItem(KEY, JSON.stringify(tokens));
-      else localStorage.removeItem(KEY);
+      if (tokens) storage().setItem(KEY, JSON.stringify(tokens));
+      else storage().removeItem(KEY);
     } catch {
       // Private mode / blocked storage: the session just won't survive a reload.
     }
   },
-};
+});
+export const browserStore = storeIn(() => localStorage);
+/** Session opened by the app's link (`/conectar`): gone when the tab closes. */
+export const tabStore = storeIn(() => sessionStorage);
 
 type In<S> = S extends z.ZodType ? z.input<S> : never;
 export interface CallOpts<C extends RouteContract> {

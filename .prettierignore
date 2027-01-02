@@ -9,3 +9,6 @@ pnpm-lock.yaml
 **/dist/
 **/drizzle/meta/
 apps/web/app/theme.css
+
+# Rust build output
+target

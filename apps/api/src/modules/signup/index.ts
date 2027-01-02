@@ -14,6 +14,7 @@ import {
 import { professionals, salons } from '../../db/schema';
 import { AppError } from '../../lib/errors';
 import { maskEmail } from '../../lib/mail/mailer';
+import { setupPending } from '../auth/login';
 import { hashPassword, verifyPassword } from '../auth/password';
 import { route } from '../../lib/route';
 import {
@@ -256,6 +257,11 @@ const signup: FastifyPluginAsync = async (app) => {
     limit,
   );
 
+  const tokens = async (p: typeof professionals.$inferSelect) => ({
+    ...app.issueTokens({ professionalId: p.id, salonId: p.salonId, role: p.role }),
+    isNewUser: await setupPending(app, p),
+  });
+
   route(
     app,
     r.emailCodeVerify,
@@ -265,10 +271,7 @@ const signup: FastifyPluginAsync = async (app) => {
       const [p] = await db.select().from(professionals).where(eq(professionals.phone, phone));
       // The e-mail may have been un-confirmed since the code went out.
       if (!p?.emailVerifiedAt) throw invalid();
-      return {
-        ...app.issueTokens({ professionalId: p.id, salonId: p.salonId, role: p.role }),
-        isNewUser: false,
-      };
+      return tokens(p);
     },
     limit,
   );
@@ -279,11 +282,6 @@ const signup: FastifyPluginAsync = async (app) => {
       .from(professionals)
       .where(and(eq(professionals.email, email), isNotNull(professionals.emailVerifiedAt)))
       .orderBy(professionals.createdAt);
-  const tokens = (p: typeof professionals.$inferSelect) => ({
-    ...app.issueTokens({ professionalId: p.id, salonId: p.salonId, role: p.role }),
-    isNewUser: false,
-  });
-
   route(
     app,
     r.passwordLogin,

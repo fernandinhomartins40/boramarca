@@ -1,138 +1,113 @@
-import { useEffect, useState } from 'react';
-import { Linking, View } from 'react-native';
-import * as Clipboard from 'expo-clipboard';
-import QRCode from 'react-native-qrcode-svg';
+import { useEffect, useRef, useState } from 'react';
+import { AppState, Linking, View } from 'react-native';
 import {
-  ChevronRight,
-  Copy,
+  ExternalLink,
   MessageCircle,
   Pause,
-  QrCode,
   RefreshCw,
   ShieldCheck,
-  Smartphone,
   type LucideIcon,
 } from 'lucide-react-native';
-import { colors, type WhatsAppStatusResponse } from '@boramarca/shared';
+import type { WhatsAppStatusResponse } from '@boramarca/shared';
 import {
   Avatar,
   Banner,
-  BottomSheet,
   Button,
   Card,
-  Checkbox,
   EmptyState,
   ErrorState,
   Header,
   Screen,
   Text,
-  TextField,
   VoiceOrb,
   showToast,
 } from '@/components';
 import { data } from '@/data';
-import { formatPhone, localPhone, maskBrPhone, toE164 } from '@/features/auth/phone';
-import { useSession } from '@/features/auth/session';
-import { formatClock, useCountdown } from '@/features/auth/useCountdown';
+import { formatPhone } from '@/features/auth/phone';
 import { errorMessage } from '@/features/settings/format';
 import { useTheme } from '@/theme';
 import { useWhatsAppStore } from './store';
 
-type Step = 'intro' | 'choose' | 'code' | 'qr' | 'connecting' | 'connected' | 'error';
-
-interface Code {
-  value: string;
-  expiresAt: number;
-}
+type Step = 'intro' | 'waiting' | 'connecting' | 'connected' | 'error';
 
 const POLL_MS = 2000;
 
 /**
- * Conectar o WhatsApp (prompt 02, reference 03-whatsapp): honest explanation → choose method →
- * pairing code (same phone) or QR (other phone) → connecting → connected | error.
+ * Conectar o WhatsApp (prompt 02): the connection lives on the server and is made on the web panel,
+ * where the risk notice, the pairing code and the QR are. The app opens that page already logged in
+ * (one-time address) and follows the status: intro → waiting → connecting → connected | error.
  */
 export function ConnectFlow({ onDone, onBack }: { onDone: () => void; onBack?: () => void }) {
   const t = useTheme();
   const [step, setStep] = useState<Step>('intro');
-  const [accepted, setAccepted] = useState(false);
-  const [learnMore, setLearnMore] = useState(false);
-  const [phone, setPhone] = useState(() => localPhone(useSession.getState().phone));
-  const [phoneError, setPhoneError] = useState<string | null>(null);
-  const [code, setCode] = useState<Code | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<WhatsAppStatusResponse | null>(null);
-  const left = useCountdown(code?.expiresAt ?? null);
+  /** Status before opening the page: an old error must not look like the answer to this attempt. */
+  const before = useRef<string | null>(null);
 
-  const fail = (e: unknown) => {
-    setResult(null);
-    showToast(errorMessage(e), 'danger');
-  };
-
-  async function startPairing() {
-    const e164 = toE164(phone);
-    if (!e164) return setPhoneError('Confira o número do WhatsApp, com DDD.');
+  async function openPage() {
     setBusy(true);
     try {
-      await data.whatsapp.createSession({ phone: e164, riskAccepted: true });
-      const r = await data.whatsapp.getPairingCode(e164);
-      setCode({ value: r.code, expiresAt: Date.parse(r.expiresAt) });
+      before.current = (await data.whatsapp.getStatus()).updatedAt;
+      const { url } = await data.whatsapp.createWebLink();
+      await Linking.openURL(url);
+      setStep('waiting');
     } catch (e) {
-      fail(e);
+      showToast(errorMessage(e), 'danger');
     } finally {
       setBusy(false);
     }
   }
 
-  async function startQr(newSession: boolean) {
-    setBusy(true);
-    try {
-      if (newSession) await data.whatsapp.createSession({ riskAccepted: true });
-      const r = await data.whatsapp.getQr();
-      setCode({ value: r.qr, expiresAt: Date.parse(r.expiresAt) });
-    } catch (e) {
-      fail(e);
-      setCode(null);
-      setStep('choose');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  // QR renews itself when it expires (the pairing code waits for "Gerar novo código").
+  // Came back from the page through the app's address, already connected: no need to start over.
   useEffect(() => {
-    if (step !== 'qr' || !code || left > 0 || busy) return;
-    const timer = setTimeout(() => startQr(false), 0);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- startQr only reads stable state
-  }, [step, code, left, busy]);
-
-  // Status polling while waiting for the phone to pair.
-  const waiting = (step === 'code' || step === 'qr' || step === 'connecting') && !!code;
-  useEffect(() => {
-    if (!waiting) return;
-    const timer = setInterval(async () => {
-      const s = await data.whatsapp.getStatus().catch(() => null);
-      if (!s) return;
-      if (s.status === 'connecting') setStep('connecting');
-      if (s.status === 'connected' || s.status === 'error') {
+    let active = true;
+    data.whatsapp
+      .getStatus()
+      .then((s) => {
+        if (!active || s.status !== 'connected') return;
         setResult(s);
-        setCode(null);
+        setStep('connected');
+        useWhatsAppStore.getState().set(s);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Follows the connection while the page is open, and right away when the person comes back.
+  const following = step === 'waiting' || step === 'connecting';
+  useEffect(() => {
+    if (!following) return;
+    let active = true;
+    const check = async () => {
+      const s = await data.whatsapp.getStatus().catch(() => null);
+      if (!s || !active) return;
+      if (s.status === 'connecting') setStep('connecting');
+      else if (
+        s.status === 'connected' ||
+        (s.status === 'error' && s.updatedAt !== before.current)
+      ) {
+        setResult(s);
         setStep(s.status);
         useWhatsAppStore.getState().set(s);
-      }
-    }, POLL_MS);
-    return () => clearInterval(timer);
-  }, [waiting]);
+      } else setStep('waiting');
+    };
+    const timer = setInterval(check, POLL_MS);
+    const appState = AppState.addEventListener('change', (s) => {
+      if (s === 'active') void check();
+    });
+    return () => {
+      active = false;
+      clearInterval(timer);
+      appState.remove();
+    };
+  }, [following]);
 
-  const back = () => {
-    setCode(null);
-    if (step === 'code' || step === 'qr') setStep('choose');
-    else if (step === 'choose') setStep('intro');
-    else onBack?.();
-  };
-  const showBack = step === 'choose' || step === 'code' || step === 'qr' || !!onBack;
-
-  const header = <Header onBack={showBack && step !== 'connected' ? back : undefined} showLogo />;
+  const back = () => (following ? setStep('intro') : onBack?.());
+  const showBack = step !== 'connected' && (following || !!onBack);
+  const header = <Header onBack={showBack ? back : undefined} showLogo />;
 
   if (step === 'connecting')
     return (
@@ -195,179 +170,40 @@ export function ConnectFlow({ onDone, onBack }: { onDone: () => void; onBack?: (
             message={
               result?.errorMessage ?? 'Confira a internet dos dois celulares e tente de novo.'
             }
-            onRetry={() => setStep('choose')}
+            onRetry={() => setStep('intro')}
           />
         </View>
       </Screen>
     );
 
-  if (step === 'choose')
+  if (step === 'waiting')
     return (
-      <Screen scroll>
+      <Screen
+        scroll
+        footer={
+          <Button
+            label="Abrir a página de novo"
+            variant="neutral"
+            icon={RefreshCw}
+            loading={busy}
+            onPress={openPage}
+            style={{ flex: 1 }}
+          />
+        }
+      >
         {header}
-        <Text variant="title">Como você quer conectar o WhatsApp?</Text>
-        <Text color="textMuted">Escolha o jeito mais prático para você.</Text>
-        <MethodCard
-          icon={Smartphone}
-          title="WhatsApp está neste celular"
-          subtitle="Usar código de pareamento"
-          variant="accentSoft"
-          onPress={() => setStep('code')}
-        />
-        <MethodCard
-          icon={QrCode}
-          title="WhatsApp está em outro celular"
-          subtitle="Ler QR code"
-          onPress={() => {
-            setStep('qr');
-            startQr(true);
-          }}
-        />
-      </Screen>
-    );
-
-  if (step === 'code')
-    return (
-      <Screen scroll>
-        {header}
-        <Text variant="title">Código de pareamento</Text>
-        {!code ? (
-          <>
-            <Text color="textMuted">
-              Qual é o número do WhatsApp que seus clientes usam? Vamos gerar um código para ele.
-            </Text>
-            <TextField
-              label="Número do WhatsApp"
-              icon={Smartphone}
-              value={phone}
-              onChangeText={(v) => {
-                setPhone(maskBrPhone(v));
-                setPhoneError(null);
-              }}
-              placeholder="(11) 91234-5678"
-              keyboardType="phone-pad"
-              error={phoneError}
-            />
-            <Button label="Gerar código" size="lg" loading={busy} onPress={startPairing} />
-          </>
-        ) : (
-          <>
-            <Text color="textMuted">
-              Use este código no seu WhatsApp para conectar o Bora Marca.
-            </Text>
-            <View
-              accessible
-              accessibilityLabel={`Código ${code.value.split('').join(' ')}`}
-              style={{
-                alignItems: 'center',
-                paddingVertical: t.spacing.lg,
-                borderRadius: t.radii.lg,
-                backgroundColor: t.colors.surfaceAlt,
-                opacity: left > 0 ? 1 : t.opacity.disabled,
-              }}
-            >
-              <Text
-                variant="display"
-                weight="bold"
-                style={{ letterSpacing: t.spacing.sm }}
-                selectable
-              >
-                {`${code.value.slice(0, 4)} ${code.value.slice(4)}`}
-              </Text>
-            </View>
-            {left > 0 ? (
-              <>
-                <Text variant="bodySmall" color="textMuted" align="center">
-                  O código vale por mais {formatClock(left)}
-                </Text>
-                <Button
-                  label="Copiar"
-                  variant="neutral"
-                  icon={Copy}
-                  onPress={async () => {
-                    await Clipboard.setStringAsync(code.value);
-                    showToast('Código copiado.', 'info');
-                  }}
-                />
-              </>
-            ) : (
-              <>
-                <Banner tone="warning" message="O código expirou. Gere um novo para continuar." />
-                <Button
-                  label="Gerar novo código"
-                  icon={RefreshCw}
-                  loading={busy}
-                  onPress={startPairing}
-                />
-              </>
-            )}
-            <Steps
-              items={[
-                'Abra o WhatsApp no seu celular.',
-                'Toque em Aparelhos conectados → Conectar um aparelho.',
-                'Toque em Conectar com número de telefone e digite o código acima.',
-              ]}
-            />
-            <Button
-              label="Abrir WhatsApp"
-              size="lg"
-              icon={MessageCircle}
-              onPress={() =>
-                Linking.openURL('whatsapp://').catch(() =>
-                  showToast('Não achamos o WhatsApp neste celular.', 'danger'),
-                )
-              }
-            />
-          </>
-        )}
-      </Screen>
-    );
-
-  if (step === 'qr')
-    return (
-      <Screen scroll>
-        {header}
-        <Text variant="title">Escaneie o QR code</Text>
-        <Text color="textMuted">
-          No outro celular, abra o WhatsApp, toque em Aparelhos conectados → Conectar um aparelho e
-          leia o código abaixo.
-        </Text>
-        <View style={{ alignItems: 'center' }}>
-          <View
-            accessible
-            accessibilityLabel="QR code para conectar o WhatsApp"
-            style={{
-              padding: t.spacing.lg,
-              borderRadius: t.radii.lg,
-              // Scanners need dark on light, so the QR keeps the light colors in dark mode too.
-              backgroundColor: colors.light.surface,
-              borderWidth: t.sizes.border,
-              borderColor: t.colors.border,
-            }}
-          >
-            {code ? (
-              <QRCode
-                value={code.value}
-                size={t.sizes.orb}
-                color={colors.light.text}
-                backgroundColor={colors.light.surface}
-              />
-            ) : (
-              <View style={{ width: t.sizes.orb, height: t.sizes.orb }} />
-            )}
-          </View>
-        </View>
-        <Banner
-          tone="info"
-          icon={RefreshCw}
-          message={code && left > 0 ? `O código renova em ${formatClock(left)}` : 'Gerando código…'}
-        />
+        <Text variant="title">Termine na página que abrimos</Text>
+        <Text color="textMuted">Quando conectar, esta tela avisa sozinha.</Text>
         <Steps
           items={[
-            'Abra o WhatsApp no outro celular.',
-            'Toque em Aparelhos conectados → Conectar um aparelho.',
-            'Aponte a câmera para este código.',
+            'Na página, gere o código do seu número.',
+            'No WhatsApp, toque em Aparelhos conectados → Conectar um aparelho.',
+            'Toque em Conectar com número de telefone e digite o código.',
           ]}
+        />
+        <Banner
+          tone="info"
+          message="Tem um computador? Entre no painel em boramarca.com.br e leia o QR code com o celular."
         />
       </Screen>
     );
@@ -380,8 +216,9 @@ export function ConnectFlow({ onDone, onBack }: { onDone: () => void; onBack?: (
         <Button
           label="Conectar"
           size="lg"
-          disabled={!accepted}
-          onPress={() => setStep('choose')}
+          iconRight={ExternalLink}
+          loading={busy}
+          onPress={openPage}
           style={{ flex: 1 }}
         />
       }
@@ -389,35 +226,12 @@ export function ConnectFlow({ onDone, onBack }: { onDone: () => void; onBack?: (
       {header}
       <Text variant="title">Conecte o WhatsApp que seus clientes já usam</Text>
       <Text color="textMuted">
-        O Bora Marca entra como um aparelho conectado, igual ao WhatsApp Web.
+        Vamos abrir uma página segura do Bora Marca, já com a sua conta. É rápido e você só faz uma
+        vez.
       </Text>
       <Point icon={MessageCircle} text="O Bora Marca só responde quem te mandou mensagem." />
       <Point icon={ShieldCheck} text="Nunca mandamos mensagem em massa." />
       <Point icon={Pause} text="Você pode pausar a IA quando quiser." />
-      <Banner
-        tone="warning"
-        message="Essa conexão não é a API oficial do WhatsApp. Usamos regras para proteger seu número, mas existe um risco pequeno de bloqueio."
-        actionLabel="Saiba mais"
-        onPress={() => setLearnMore(true)}
-      />
-      <Checkbox label="Entendi e quero conectar" checked={accepted} onChange={setAccepted} />
-      <BottomSheet
-        visible={learnMore}
-        onClose={() => setLearnMore(false)}
-        title="Por que existe um risco?"
-      >
-        <Text>
-          O WhatsApp oferece uma API oficial só para empresas verificadas. O Bora Marca conecta seu
-          número como um aparelho conectado, do mesmo jeito que o WhatsApp Web.
-        </Text>
-        <Text>
-          Para proteger seu número, só respondemos quem te chamou, com no máximo algumas mensagens
-          por minuto, com pausa de digitação, e nunca enviamos mensagem em massa. Mesmo assim, o
-          WhatsApp pode bloquear números que ele considere suspeitos.
-        </Text>
-        <Text>Você pode desconectar quando quiser em Ajustes → WhatsApp.</Text>
-        <Button label="Entendi" onPress={() => setLearnMore(false)} />
-      </BottomSheet>
     </Screen>
   );
 }
@@ -430,42 +244,6 @@ function Point({ icon: Icon, text }: { icon: LucideIcon; text: string }) {
       <Text weight="semibold" style={{ flex: 1 }}>
         {text}
       </Text>
-    </Card>
-  );
-}
-
-function MethodCard({
-  icon: Icon,
-  title,
-  subtitle,
-  variant,
-  onPress,
-}: {
-  icon: LucideIcon;
-  title: string;
-  subtitle: string;
-  variant?: 'accentSoft';
-  onPress: () => void;
-}) {
-  const t = useTheme();
-  return (
-    <Card
-      variant={variant}
-      onPress={onPress}
-      accessibilityLabel={`${title}. ${subtitle}`}
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: t.spacing.lg,
-        minHeight: t.touchTarget.bigChoice,
-      }}
-    >
-      <Icon color={t.colors.text} size={t.sizes.iconLg} />
-      <View style={{ flex: 1 }}>
-        <Text variant="heading">{title}</Text>
-        <Text color="textMuted">{subtitle}</Text>
-      </View>
-      <ChevronRight color={t.colors.text} size={t.sizes.icon} />
     </Card>
   );
 }

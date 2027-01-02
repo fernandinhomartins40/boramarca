@@ -1,0 +1,17 @@
+[package]
+name = "boramarca-motor"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+# Mesmo protocolo e mesma revisão do motor do Fuse Control (MIT): github.com/oxidezap/whatsapp-rust
+whatsapp-rust = { git = "https://github.com/oxidezap/whatsapp-rust", rev = "8d17998a49e08ffbc3d7ff24ba0df88819928572" }
+whatsapp-rust-tokio-transport = { git = "https://github.com/oxidezap/whatsapp-rust", rev = "8d17998a49e08ffbc3d7ff24ba0df88819928572" }
+async-trait = "0.1"
+log = "0.4"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "io-std", "io-util", "fs", "net"] }
+serde_json = "1"
+
+[profile.release]
+strip = true

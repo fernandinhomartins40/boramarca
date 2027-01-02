@@ -285,7 +285,23 @@ export default fp<{ overrides?: MessagingOverrides }>(async (app, { overrides = 
       });
   });
 
+  // The engine may still be starting next to us: a few tries, never holding the API back.
+  let checkTimer: NodeJS.Timeout | undefined;
+  if (config.MOTOR_BASE_URL && !process.env.VITEST) {
+    const check = (triesLeft: number) => {
+      checkTimer = setTimeout(() => {
+        m.inbound.dropUnknownSessions().catch((err: unknown) => {
+          app.log.warn({ err }, 'whatsapp session check failed');
+          if (triesLeft > 0) check(triesLeft - 1);
+        });
+      }, 30_000);
+      checkTimer.unref();
+    };
+    check(20);
+  }
+
   app.addHook('onClose', async () => {
+    clearTimeout(checkTimer);
     await queues.close();
   });
 });

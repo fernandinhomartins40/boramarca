@@ -46,6 +46,7 @@ const NAV: { href: string; label: string; icon: IconName }[] = [
   { href: '/painel/resultados', label: 'Resultados', icon: 'chart' },
   { href: '/painel/equipe', label: 'Equipe', icon: 'team' },
   { href: '/painel/clientes', label: 'Clientes', icon: 'user' },
+  { href: '/painel/whatsapp', label: 'WhatsApp', icon: 'chat' },
   { href: '/painel/plano', label: 'Plano', icon: 'card' },
 ];
 
@@ -123,6 +124,12 @@ const nav = (href: string) => NAV.find((n) => n.href === href)!;
 const TABS_LEFT = ['/painel/resultados', '/painel/clientes'];
 const TABS_RIGHT = ['/painel/equipe'];
 const MORE_LINKS: { href: string; label: string; hint: string; icon: IconName }[] = [
+  {
+    href: '/painel/whatsapp',
+    label: 'WhatsApp',
+    hint: 'Conectar ou trocar o número',
+    icon: 'chat',
+  },
   {
     href: '/painel/plano',
     label: 'Plano',

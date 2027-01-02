@@ -38,8 +38,9 @@ WhatsApp e testes em aparelho, revisão jurídica e publicação. Tudo em ordem,
 | `apps/api`            | `@boramarca/api`      | Fastify + Drizzle (Postgres) + Redis/BullMQ. Único dono do banco e das regras      |
 | `apps/mobile`         | `@boramarca/mobile`   | Expo SDK 58 (dev build) + expo-router, Android e iOS; material de loja em `store/` |
 | `apps/web`            | `@boramarca/web`      | Next.js 16 (App Router) + Tailwind 4: site em `app/(site)`, painel em `app/painel` |
+| `apps/motor`          | `@boramarca/motor`    | Motor do WhatsApp (Rust) e o serviço Node que o supervisiona; imagem própria       |
 | `packages/shared`     | `@boramarca/shared`   | Contratos Zod, rotas, eventos, ferramentas da IA e tokens visuais                  |
-| `packages/whatsapp`   | `@boramarca/whatsapp` | Gateway (Evolution / falso) e guarda de envio                                      |
+| `packages/whatsapp`   | `@boramarca/whatsapp` | Gateway (motor próprio / falso) e guarda de envio                                  |
 | `packages/ia`         | `@boramarca/ia`       | Cliente LLM, prompts, transcrição e avaliação (`pnpm eval`)                        |
 | `firmware/assistente` | —                     | Firmware do assistente de voz (ESP32-S3, PlatformIO)                               |
 | `infra/`              |                       | Compose de desenvolvimento e de produção (Caddy), Dockerfiles da API e do site     |
@@ -56,7 +57,7 @@ cp apps/api/.env.example apps/api/.env
 cp apps/web/.env.example apps/web/.env.local
 cp apps/mobile/.env.example apps/mobile/.env
 
-pnpm dev:infra                            # Postgres 5440, Redis 6390, Evolution 8085
+pnpm dev:infra                            # Postgres 5440, Redis 6390
 pnpm db:migrate && pnpm db:seed           # migrações e dados de demonstração
 pnpm --filter @boramarca/api dev          # API em http://localhost:3333
 pnpm --filter @boramarca/web dev          # site e painel em http://localhost:3000

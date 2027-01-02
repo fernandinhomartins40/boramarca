@@ -16,5 +16,8 @@ Bora-Marca-pacote-completo
 apps/mobile/*
 !apps/mobile/package.json
 infra
+# Its own image (apps/motor/Dockerfile); here only its package.json, for the lockfile.
+apps/motor/*
+!apps/motor/package.json
 # Verification-only launcher (FakeLlm, adjustable clock): never in a production image.
 apps/api/scripts

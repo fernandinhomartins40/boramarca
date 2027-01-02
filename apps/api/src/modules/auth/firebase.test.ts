@@ -93,7 +93,10 @@ describe('POST /auth/firebase', () => {
     const again = OtpVerifyResponse.parse(
       (await login(idToken({ phone_number: phone }).token)).json(),
     );
-    expect(again.isNewUser).toBe(false);
+    expect(app.verifyAccess(again.accessToken).professionalId).toBe(
+      app.verifyAccess(t.accessToken).professionalId,
+    );
+    expect(again.isNewUser).toBe(true); // same account, quick sign-up still pending
     // Certificates are cached (Cache-Control max-age) within a test.
     resetFirebaseKeys();
     fetchMock.mockClear();

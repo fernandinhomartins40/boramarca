@@ -12,7 +12,7 @@ export type InboundKind = 'text' | 'audio' | 'image' | 'video' | 'document' | 's
 export interface InboundAudio {
   /** Encrypted WhatsApp CDN url (needs the media key); prefer `base64` when present. */
   url: string | null;
-  /** Decrypted file, sent by Evolution when the webhook has `base64: true`. */
+  /** Decrypted file, sent along by the engine. */
   base64: string | null;
   mimetype: string | null;
   seconds: number | null;
@@ -72,21 +72,14 @@ export interface GatewayStatus {
   profilePictureUrl: string | null;
 }
 
-export interface CreateSessionOptions {
-  /** Where the provider posts webhooks for this instance. */
-  webhookUrl: string;
-  /** Sent back in the `x-boramarca-webhook-secret` header on every webhook. */
-  webhookSecret: string;
-}
-
 /**
  * The only door in and out of WhatsApp. `sendText`/`sendPresence` exist for the sender
  * (`createSender`) only: application code must never call them directly (plan section 1, rule 3).
  * There is deliberately no bulk/broadcast method.
  */
 export interface WhatsAppGateway {
-  /** Creates the instance with the webhook configured; idempotent (reconfigures the webhook if it exists). */
-  createSession(instance: string, options: CreateSessionOptions): Promise<void>;
+  /** Creates the instance; idempotent. */
+  createSession(instance: string): Promise<void>;
   getQrCode(instance: string): Promise<WhatsAppQrResponse>;
   /** `phone` in E.164; the code is typed on the same phone ("Conectar com número"). */
   getPairingCode(instance: string, phone: string): Promise<WhatsAppPairingCodeResponse>;

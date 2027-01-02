@@ -17,8 +17,8 @@ Como criar e operar o ambiente de homologação referenciado como `https://api-h
 1. No painel de DNS de `boramarca.com.br`, crie os registros `A` apontando para a VPS escolhida:
    - `api-homolog.boramarca.com.br` (obrigatório para o perfil `preview` do app)
    - `homolog.boramarca.com.br` (opcional, para testar o site e o painel web sem tocar em produção)
-2. **Atenção à memória na VPS compartilhada (`72.60.10.108`):** o stack completo com `whisper` tem limites somados de ~4,5 GB (Postgres 512 MB, Redis 256 MB, API 512 MB, Web 384 MB, Evolution 1 GB, Whisper 2 GB).
-   - Se a VPS compartilhada não tiver folga de RAM, use uma VPS separada (2 a 4 GB) **ou** suba homologação sem o serviço `whisper` (subindo apenas `postgres redis evolution migrate api web` e deixando `TRANSCRIBE_API_KEY` / `TTS_API_KEY` vazias).
+2. **Atenção à memória na VPS compartilhada (`72.60.10.108`):** o stack completo com `whisper` tem limites somados de ~4,5 GB (Postgres 512 MB, Redis 256 MB, API 512 MB, Web 384 MB, motor do WhatsApp 1 GB, Whisper 2 GB).
+   - Se a VPS compartilhada não tiver folga de RAM, use uma VPS separada (2 a 4 GB) **ou** suba homologação sem o serviço `whisper` (subindo apenas `postgres redis motor migrate api web` e deixando `TRANSCRIBE_API_KEY` / `TTS_API_KEY` vazias).
 
 ## 2. Preparar diretório e variáveis na VPS
 
@@ -41,7 +41,7 @@ Edite `/opt/boramarca-homolog/infra/.env.homolog` (nunca versione este arquivo) 
 | `WEB_PORT` | `3160` | diferente de produção (`3150`) |
 | `API_PORT` | `3161` | diferente de produção (`3151`) |
 | `RELEASE` | `latest` ou `<sha>` | SHA de 40 caracteres publicado no GHCR |
-| `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `EVOLUTION_API_KEY` | valores novos | gerados só para homologação |
+| `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `MOTOR_API_KEY` | valores novos | gerados só para homologação |
 | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `WHATSAPP_WEBHOOK_SECRET` | valores novos | diferentes entre si e diferentes de produção |
 | `PUBLIC_SITE_URL` | `https://homolog.boramarca.com.br` | links de e-mail de teste |
 | `PUBLIC_API_BASE_URL` | `https://api-homolog.boramarca.com.br` | confirmação de e-mail |
@@ -153,8 +153,8 @@ CH="docker compose -p boramarca-homolog --env-file infra/.env.homolog -f infra/d
 Subir com as imagens publicadas no GHCR (sem `whisper` se a VPS estiver justa de RAM):
 
 ```sh
-$CH pull postgres redis evolution migrate api web
-$CH up -d --no-build postgres redis evolution migrate api web
+$CH pull postgres redis motor migrate api web
+$CH up -d --no-build postgres redis motor migrate api web
 $CH ps
 curl -fsS https://api-homolog.boramarca.com.br/health
 ```

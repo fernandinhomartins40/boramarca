@@ -1,46 +1,29 @@
-import type {
-  PhoneE164,
-  WhatsAppPairingCodeResponse,
-  WhatsAppQrResponse,
-  WhatsAppSessionCreate,
-  WhatsAppStatus,
-  WhatsAppStatusResponse,
-} from '@boramarca/shared';
+import type { WebLinkResponse, WhatsAppStatus, WhatsAppStatusResponse } from '@boramarca/shared';
 import { DEMO_PHONE, professional } from './mock/fixtures';
 import { minutesFromNow, nowIso, reply } from './mock/util';
 
 /**
- * WhatsApp connection (prompt 02): session, QR, pairing code, status. Owner: agent B2; api: D1.
+ * WhatsApp connection (prompt 02). The pairing (code or QR) happens on the web panel; the app opens
+ * it with a one-time, already logged-in address and follows the status.
  * Status flow: waiting_qr → connecting → connected | error; `disconnected` after a drop.
  */
 export interface WhatsAppData {
-  createSession(body: WhatsAppSessionCreate): Promise<WhatsAppStatusResponse>;
+  /** One-time address of the web page that connects the WhatsApp (valid for a few minutes). */
+  createWebLink(): Promise<WebLinkResponse>;
   getStatus(): Promise<WhatsAppStatusResponse>;
-  getQr(): Promise<WhatsAppQrResponse>;
-  getPairingCode(phone: PhoneE164): Promise<WhatsAppPairingCodeResponse>;
   disconnect(): Promise<void>;
 }
 
 /** Mock connection state. Starts connected (demo account); dev menu can drop it. */
 export const mockWhatsAppState = {
   status: 'connected' as WhatsAppStatus,
-  /** When a session was created: the mock walks waiting_qr → connecting → connected by time. */
+  /** When the web page was opened: the mock walks waiting_qr → connecting → connected by time. */
   startedAt: 0,
   /** Force the next pairing to end in `error` ("Tentar de novo" path). */
   failNextPairing: false,
-  /** Next QR / pairing code expires in a few seconds (dev menu: "código expirado"). */
-  expireNextCode: false,
   errorMessage: null as string | null,
 };
 
-const QR_TTL_SECONDS = 45;
-const EXPIRED_TTL_SECONDS = 5;
-
-function codeTtlMinutes() {
-  const short = mockWhatsAppState.expireNextCode;
-  mockWhatsAppState.expireNextCode = false;
-  return (short ? EXPIRED_TTL_SECONDS : QR_TTL_SECONDS) / 60;
-}
 const WAIT_MS = 6000;
 const CONNECT_MS = 3000;
 
@@ -66,25 +49,19 @@ function current(): WhatsAppStatusResponse {
 }
 
 export const mockWhatsApp: WhatsAppData = {
-  async createSession() {
+  async createWebLink() {
     Object.assign(mockWhatsAppState, {
       status: 'waiting_qr',
       startedAt: Date.now(),
       errorMessage: null,
     });
-    return reply(current());
+    return reply({
+      url: 'https://boramarca.com.br/conectar#c=demo',
+      expiresAt: minutesFromNow(5),
+    });
   },
   async getStatus() {
     return reply(current());
-  },
-  async getQr() {
-    return reply({
-      qr: `boramarca-demo-${Date.now()}`,
-      expiresAt: minutesFromNow(codeTtlMinutes()),
-    });
-  },
-  async getPairingCode() {
-    return reply({ code: 'BORA4826', expiresAt: minutesFromNow(codeTtlMinutes()) });
   },
   async disconnect() {
     Object.assign(mockWhatsAppState, { status: 'disconnected', startedAt: 0 });

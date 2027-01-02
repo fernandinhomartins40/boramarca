@@ -14,6 +14,7 @@ import {
   conversations,
   messages,
   professionals,
+  whatsappSessions,
 } from './db/schema';
 import { zonedToUtc } from './lib/time';
 import { FakePush } from './modules/devices/push';
@@ -356,6 +357,22 @@ describe('protections', () => {
     const body = await gw.injectInbound(t.instance, { fromPhone: randomPhone(), text: 'oi' });
     expect((await t.webhook(body, 'wrong-secret-wrong-secret')).statusCode).toBe(401);
     expect((await t.webhook(body, '')).statusCode).toBe(401);
+  });
+
+  it('a number the engine does not know becomes disconnected, and connecting again works', async () => {
+    const t = await setupPro();
+    expect(await app.messaging.inbound.dropIfUnknown(t.instance)).toBe(false);
+    await gw.deleteInstance(t.instance); // linked before the engine changed, or session lost
+    expect(await app.messaging.inbound.dropIfUnknown(t.instance)).toBe(true);
+    const [row] = await app.db
+      .select()
+      .from(whatsappSessions)
+      .where(eq(whatsappSessions.instanceName, t.instance));
+    expect(row!.status).toBe('disconnected');
+    expect((await t.call('GET', '/v1/whatsapp/status')).json().status).toBe('disconnected');
+    expect((await t.call('DELETE', '/v1/whatsapp/session')).statusCode).toBe(200);
+    await t.call('POST', '/v1/whatsapp/session', { riskAccepted: true });
+    expect((await t.call('GET', '/v1/whatsapp/qr')).statusCode).toBe(200);
   });
 
   it('paused AI: the message is stored and only reaches the app', async () => {

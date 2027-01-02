@@ -1,4 +1,4 @@
-# Production on one VPS (2–4 GB): Caddy (TLS) → web + api; Postgres, Redis and Evolution only on
+# Production on one VPS (2–4 GB): Caddy (TLS) → web + api; Postgres, Redis and the WhatsApp engine only on
 # the internal network. No secrets here: everything comes from infra/.env.prod (not versioned;
 # template with comments: infra/.env.prod.example). The same file feeds the interpolation below
 # (--env-file) and the API process (env_file).
@@ -19,10 +19,8 @@ x-api-env: &api-env
   TRUST_PROXY: 'true'
   DATABASE_URL: postgres://${POSTGRES_USER:-boramarca}:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}@postgres:5432/boramarca
   REDIS_URL: redis://:${REDIS_PASSWORD:?defina REDIS_PASSWORD}@redis:6379/0
-  EVOLUTION_BASE_URL: http://evolution:8080
-  EVOLUTION_API_KEY: ${EVOLUTION_API_KEY:?defina EVOLUTION_API_KEY}
-  # Evolution calls the API's webhook inside the Docker network.
-  PUBLIC_API_URL: http://api:3333
+  MOTOR_BASE_URL: http://motor:8086
+  MOTOR_API_KEY: ${MOTOR_API_KEY:-${EVOLUTION_API_KEY:?defina MOTOR_API_KEY}}
   CORS_ORIGINS: https://${SITE_DOMAIN},https://www.${SITE_DOMAIN}
 
 x-api-env-file: &api-env-file
@@ -87,7 +85,8 @@ services:
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
-      evolution: { condition: service_healthy }
+      # Not `healthy`: the site and the agenda must come up even if the WhatsApp does not.
+      motor: { condition: service_started }
     deploy: { resources: { limits: { memory: 512m } } }
 
   postgres:
@@ -126,51 +125,26 @@ services:
       retries: 20
     deploy: { resources: { limits: { memory: 256m } } }
 
-  evolution:
+  motor:
     <<: *service
-    # Official image (Evolution API v2), same pin as infra/docker-compose.yml.
-    image: evoapicloud/evolution-api:v2.3.7
-    depends_on:
-      postgres: { condition: service_healthy }
-      redis: { condition: service_healthy }
+    # WhatsApp engine (apps/motor): keeps the numbers connected. It is its own image, rebuilt only when
+    # apps/motor changes, so an API or site deploy does not drop anybody's WhatsApp.
+    build:
+      context: ../apps/motor
+    image: boramarca-motor:${MOTOR_TAG:-latest}
+    init: true
     environment:
-      SERVER_TYPE: http
-      SERVER_PORT: 8080
-      SERVER_URL: http://evolution:8080
-      AUTHENTICATION_API_KEY: ${EVOLUTION_API_KEY:?defina EVOLUTION_API_KEY}
-      DATABASE_PROVIDER: postgresql
-      DATABASE_CONNECTION_URI: postgresql://${POSTGRES_USER:-boramarca}:${POSTGRES_PASSWORD}@postgres:5432/evolution?schema=evolution_api
-      DATABASE_CONNECTION_CLIENT_NAME: boramarca_evolution
-      # Bora Marca keeps its own copy of messages; Evolution stores only what it needs.
-      DATABASE_SAVE_DATA_INSTANCE: 'true'
-      DATABASE_SAVE_DATA_NEW_MESSAGE: 'false'
-      DATABASE_SAVE_MESSAGE_UPDATE: 'false'
-      DATABASE_SAVE_DATA_CONTACTS: 'false'
-      DATABASE_SAVE_DATA_CHATS: 'false'
-      DATABASE_SAVE_DATA_LABELS: 'false'
-      DATABASE_SAVE_DATA_HISTORIC: 'false'
-      CACHE_REDIS_ENABLED: 'true'
-      CACHE_REDIS_URI: redis://:${REDIS_PASSWORD}@redis:6379/6
-      CACHE_REDIS_PREFIX_KEY: evolution
-      CACHE_REDIS_SAVE_INSTANCES: 'false'
-      CACHE_LOCAL_ENABLED: 'false'
-      CONFIG_SESSION_PHONE_CLIENT: Bora Marca
-      CONFIG_SESSION_PHONE_NAME: Chrome
-      QRCODE_LIMIT: 30
-      DEL_INSTANCE: 'false'
-      TELEMETRY_ENABLED: 'false'
-      LOG_LEVEL: ERROR,WARN
-      LANGUAGE: pt-BR
-      # The API registers per-instance webhooks; the global one stays off.
-      WEBHOOK_GLOBAL_ENABLED: 'false'
+      # Until MOTOR_API_KEY is in .env.prod, the key of the old WhatsApp service keeps working.
+      MOTOR_API_KEY: ${MOTOR_API_KEY:-${EVOLUTION_API_KEY:?defina MOTOR_API_KEY}}
+      WHATSAPP_WEBHOOK_SECRET: ${WHATSAPP_WEBHOOK_SECRET:?defina WHATSAPP_WEBHOOK_SECRET}
+      # The engine calls the API's webhook inside the Docker network.
+      WEBHOOK_BASE_URL: http://api:3333
+      MOTOR_LOG: ${MOTOR_LOG:-}
     volumes:
-      - evolution_instances:/evolution/instances
-    healthcheck:
-      test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1:8080/ || exit 1']
-      interval: 10s
-      timeout: 5s
-      retries: 30
-      start_period: 30s
+      # WhatsApp sessions: as sensitive as a password. Losing the volume = everyone pairs again.
+      - motor_data:/data
+    # Time for each engine to close its connection and save the session.
+    stop_grace_period: 30s
     deploy: { resources: { limits: { cpus: '1.0', memory: 1g } } }
 
   whisper:
@@ -194,5 +168,5 @@ volumes:
   caddy_config:
   postgres_data:
   redis_data:
-  evolution_instances:
+  motor_data:
   whisper_models:

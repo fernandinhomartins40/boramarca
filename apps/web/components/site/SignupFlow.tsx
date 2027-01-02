@@ -34,7 +34,7 @@ export function parseSignup(form: FormData) {
   return { ok: false as const, errors };
 }
 
-/** Free sign-up: data → 6-digit code by e-mail → account (trial) → owner panel. */
+/** Free sign-up: data → 6-digit code by e-mail → account (trial) → services and hours. */
 export function SignupFlow() {
   const router = useRouter();
   const [step, setStep] = useState<'form' | 'code'>('form');
@@ -85,7 +85,7 @@ export function SignupFlow() {
         accessTokenExpiresAt: t.accessTokenExpiresAt,
         refreshTokenExpiresAt: t.refreshTokenExpiresAt,
       });
-      router.push('/painel');
+      router.push('/painel/configurar');
     } catch (err) {
       setFormError(err instanceof ApiCallError ? err.message : 'Algo deu errado.');
       setBusy(false);

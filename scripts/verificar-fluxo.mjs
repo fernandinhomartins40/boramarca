@@ -27,8 +27,8 @@ const env = {
   PORT,
   DATABASE_URL: `postgres://boramarca:boramarca@localhost:5440/${DB}`,
   REDIS_URL: `redis://localhost:6390/${REDIS_DB}`,
-  EVOLUTION_BASE_URL: '',
-  EVOLUTION_API_KEY: '',
+  MOTOR_BASE_URL: '',
+  MOTOR_API_KEY: '',
   LLM_PRIMARY_API_KEY: '',
   LLM_FALLBACK_API_KEY: '',
   TRANSCRIBE_API_KEY: '',
@@ -107,7 +107,7 @@ const must = async (method, path, body) => {
 
 let instance = '';
 let seq = randomInt(1, 1e9);
-/** Mensagem recebida no formato da Evolution (messages.upsert), pelo webhook com o segredo. */
+/** Mensagem recebida no formato do motor (messages.upsert), pelo webhook com o segredo. */
 const receive = (fromPhone, text, pushName, secret = SECRET) =>
   call(
     'POST',
@@ -170,7 +170,7 @@ async function main() {
     '--format',
     '"{{.Service}} {{.Health}}"',
   ]);
-  for (const s of ['postgres', 'redis', 'evolution'])
+  for (const s of ['postgres', 'redis'])
     if (!ok(new RegExp(`${s} healthy`).test(ps), `infra: ${s} saudável`))
       throw new Error('Infra fora do ar: rode `pnpm dev:infra`.');
 

@@ -7,7 +7,7 @@ agir quando algo cai. O que depende de conta, chave ou aparelho está em
 ## Avisos (leia antes)
 
 - **Nunca rode `docker compose ... down -v`**, nem em desenvolvimento nem em produção. O `-v` apaga
-  os volumes: banco, Redis (filas de lembretes e prazos), sessões do WhatsApp na Evolution e
+  os volumes: banco, Redis (filas de lembretes e prazos), sessões do WhatsApp (`motor_data`) e
   certificados do Caddy. Para parar, use `down` sem `-v` (ou `pnpm down:infra`).
 - **Nunca apague a conta de demonstração da Marina (`+5511900000001`)** do banco de
   desenvolvimento. O seed, os roteiros do app e do painel e as capturas contam com ela.
@@ -28,7 +28,7 @@ cp apps/api/.env.example apps/api/.env
 cp apps/web/.env.example apps/web/.env.local
 cp apps/mobile/.env.example apps/mobile/.env
 
-pnpm dev:infra        # compose "boramarca": Postgres, Redis e Evolution; espera ficarem saudáveis
+pnpm dev:infra        # compose "boramarca": Postgres e Redis; espera ficarem saudáveis
 docker compose -p boramarca ps
 
 pnpm db:migrate       # migrações (lê apps/api/.env)
@@ -44,9 +44,9 @@ pnpm down:infra       # para a infra; os volumes ficam
 
 | Serviço              | Porta no host | Observação                                                         |
 | -------------------- | ------------- | ------------------------------------------------------------------ |
-| Postgres 17.12       | 5440          | bancos `boramarca`, `boramarca_test` e `evolution`; usuário/senha `boramarca` |
-| Redis 8.8.4          | 6390          | db 0 app/BullMQ, db 1 testes, db 6 Evolution                       |
-| Evolution API v2.3.7 | 8085          | manager em `/manager`; chave `EVOLUTION_API_KEY` do `apps/api/.env` |
+| Postgres 17.12       | 5440          | bancos `boramarca` e `boramarca_test`; usuário/senha `boramarca` |
+| Redis 8.8.4          | 6390          | db 0 app/BullMQ, db 1 testes                                       |
+| Motor do WhatsApp    | 8086          | opcional: sem ele a API simula o WhatsApp; `apps/motor/README.md` |
 | API                  | 3333          | `GET /health` e `GET /v1/health`; documentação em `/v1/docs` fora de produção |
 | Web                  | 3000          | site `/`, painel `/painel`                                         |
 | Metro (Expo)         | 8081          | no emulador: `adb reverse tcp:8081 tcp:8081`                       |
@@ -54,7 +54,7 @@ pnpm down:infra       # para a infra; os volumes ficam
 O app usa dados de demonstração com `EXPO_PUBLIC_DATA_SOURCE=mock` e a API com `api`
 (`EXPO_PUBLIC_API_URL=http://10.0.2.2:3333` no emulador Android). Detalhes do app, do dev build e do
 limite de 260 caracteres do Windows: `apps/mobile/README.md`. A infra local aceita sobrescrever
-usuário, senha e chave da Evolution em `infra/.env` (modelo `infra/.env.example`).
+usuário e senha em `infra/.env` (modelo `infra/.env.example`).
 
 ## Portão de qualidade
 
@@ -85,7 +85,7 @@ Variáveis opcionais: `FLUXO_DB`, `FLUXO_REDIS_DB`, `FLUXO_PORT`.
 ## Produção
 
 Uma VPS (2 a 4 GB) com Docker e o plugin Compose. `infra/docker-compose.prod.yml` sobe Caddy (TLS
-automático), site, API, migrações, Postgres, Redis e Evolution; só o Caddy publica portas (80 e
+automático), site, API, migrações, Postgres, Redis e motor do WhatsApp; só o Caddy publica portas (80 e
 443). Primeira vez: DNS, segredos e conta de revisão em `PENDENCIAS-HUMANAS.md`, itens 1 e 6.
 
 ### Arquivo de ambiente
@@ -96,7 +96,7 @@ cp infra/.env.prod.example infra/.env.prod   # nunca versionar; guarde uma cópi
 ```
 
 **Sem `infra/.env.prod` o compose falha de propósito.** As variáveis obrigatórias
-(`POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `EVOLUTION_API_KEY`, `ACME_EMAIL`, `API_DOMAIN`,
+(`POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `MOTOR_API_KEY`, `WHATSAPP_WEBHOOK_SECRET`, `ACME_EMAIL`, `API_DOMAIN`,
 `SITE_DOMAIN`) são `${VAR:?}`, então `docker compose -f infra/docker-compose.prod.yml config` sem
 `--env-file` sai com "required variable ... is missing a value". Use sempre `--env-file`. Para só
 validar o arquivo de compose sem segredos:
@@ -123,7 +123,7 @@ curl https://api.boramarca.com.br/health
 ```
 
 O serviço `migrate` aplica as migrações e sai; a API só sobe depois que ele termina bem. O webhook
-da Evolution aponta para `http://api:3333` dentro da rede do Docker.
+do motor aponta para `http://api:3333` dentro da rede do Docker.
 
 ### Conta de revisão das lojas
 
@@ -173,7 +173,7 @@ código em `/opt/boramarca`, grava `RELEASE=<sha>` em `infra/.env.prod`, baixa a
 "Run workflow") verifica `https://api.boramarca.com.br/health` (HTTP 200 e `"status":"ok"`) e
 `https://boramarca.com.br/`. Quando falha, o GitHub envia notificação do workflow; opcionalmente,
 defina o segredo `MONITOR_WEBHOOK_URL` (Slack, Discord ou webhook JSON genérico) para receber
-alerta imediato. A Evolution API roda apenas na rede interna do Docker e não fica exposta na
+alerta imediato. O motor do WhatsApp roda apenas na rede interna do Docker e não fica exposto na
 internet.
 
 **Homologação (`api-homolog.boramarca.com.br`):** passo a passo completo de criação e isolamento em
@@ -233,11 +233,17 @@ Assinatura dos profissionais: teste grátis de 14 dias e depois assinatura no pa
 Voltar atrás: `RELEASE` com a tag anterior e `dc up -d` (sem `--build`). Se a versão nova aplicou
 migração, a imagem antiga pode não entender o banco: restaure a cópia feita no passo 1.
 
-**Evolution:** a versão é fixa (`evoapicloud/evolution-api:v2.3.7`) nos dois arquivos de compose.
-Para subir de versão, leia o changelog, troque a tag nos dois arquivos, rode
-`pnpm --filter @boramarca/whatsapp test` e `node scripts/verificar-fluxo.mjs` localmente, teste um
-pareamento real e só então `dc up -d evolution`. As sessões ficam no volume `evolution_instances`
-e no banco `evolution`.
+**Motor do WhatsApp (`apps/motor`):** tem imagem própria, com a etiqueta igual à versão da pasta no git
+(`git rev-parse HEAD:apps/motor`, gravada em `MOTOR_TAG` pelo deploy). Deploy que não mexe nessa pasta
+não reinicia o contêiner e não derruba conexão nenhuma; quando mexe, os números voltam sozinhos em
+segundos. Antes de publicar mudança ali, teste um pareamento real (`apps/motor/README.md`). As
+sessões ficam no volume `motor_data`.
+
+**Troca da Evolution pelo motor próprio (uma vez):** antes do push, reinstale o
+`boramarca-deploy` na VPS (o antigo tenta baixar a Evolution, que não está mais no compose, e para sem
+mudar nada). Quem estava conectado precisa conectar de novo: a API percebe na subida e avisa "WhatsApp
+desconectado". O volume `evolution_instances` e o banco `evolution` ficam parados na VPS, para permitir
+voltar atrás; apague só depois de o motor novo estar estável.
 
 ## Transcrição e voz (serviço `whisper`)
 
@@ -261,7 +267,7 @@ sem login quando ela falta.
 ## Cópia de segurança e restauração do Postgres
 
 **Na VPS atual (ativo desde 21/11/2026):** `infra/vps/backup.sh`, às 03:40, arquivos
-`boramarca-AAAAMMDD-HHMM.dump` e `evolution-….dump` (`pg_dump -Fc`) em `/opt/boramarca-backups`,
+`boramarca-AAAAMMDD-HHMM.dump` (`pg_dump -Fc`) em `/opt/boramarca-backups`,
 guardados 14 dias; registro em `backup.log` e recibo em `ULTIMA_COPIA`. Restaurar:
 `pg_restore -U boramarca -d <banco_vazio> arquivo.dump` dentro do contêiner `postgres`. O exemplo
 abaixo é o genérico.
@@ -285,7 +291,8 @@ abaixo é o genérico.
 Testes dos três scripts com dados fictícios: `bash infra/vps/test/testar-scripts.sh` (também no CI).
 
 A política de privacidade promete cópias guardadas por **até 30 dias**. Salve as do banco
-`boramarca` (dados do produto) e do `evolution` (sessões do WhatsApp).
+`boramarca`. As sessões do WhatsApp (volume `motor_data`) ficam de fora de propósito: valem como senha e, se o
+volume se perder, basta cada profissional conectar de novo.
 
 Script diário, por exemplo `/usr/local/bin/boramarca-backup.sh` (ajuste o caminho do repositório e
 `-U` se mudou `POSTGRES_USER`):
@@ -297,7 +304,7 @@ cd /srv/boramarca
 DEST=/var/backups/boramarca
 mkdir -p "$DEST"
 DC="docker compose -f infra/docker-compose.prod.yml --env-file infra/.env.prod"
-for DB in boramarca evolution; do
+for DB in boramarca; do
   $DC exec -T postgres pg_dump -U boramarca -Fc "$DB" > "$DEST/$DB-$(date +%F).dump"
 done
 find "$DEST" -name '*.dump' -mtime +29 -delete   # rotação: até 30 dias
@@ -345,13 +352,14 @@ Os logs da API não trazem telefone nem texto de mensagem em nível `info`
 - **Sessão do WhatsApp caiu:** o app mostra a faixa vermelha "WhatsApp desconectado"; o
   profissional toca nela e reconecta (QR ou código). As respostas pendentes saem ao reconectar; as
   com mais de 30 minutos são descartadas e ficam no `audit_log`. No servidor:
-  `dc logs --since 1h evolution` e `dc ps`; se a Evolution estiver `unhealthy`, `dc restart evolution`.
+  `dc logs --since 1h motor` e `dc ps`; se o motor estiver `unhealthy`, `dc restart motor` (os números
+  já pareados voltam sozinhos).
 - **API fora:** `dc ps`, `dc logs --since 30m api`. Se o `migrate` falhou, a API nem sobe:
   `dc logs migrate`.
 - **Certificado:** `dc logs caddy`; confira se o DNS ainda aponta para a VPS e se 80/443 estão
   abertas.
-- **Memória e CPU:** `docker stats --no-stream`. Limites no compose: Evolution 1 CPU / 1 GB,
+- **Memória e CPU:** `docker stats --no-stream`. Limites no compose: motor do WhatsApp 1 CPU / 1 GB,
   Whisper 2 CPUs / 2 GB (`1.5` CPU / 2 GB na VPS compartilhada em `docker-compose.vps.yml`), API
   512 MB, Postgres 512 MB, site 384 MB, Redis 256 MB (`maxmemory 200mb`, sem descarte), Caddy
-  128 MB. A Evolution cresce com o número de sessões conectadas; se encostar no limite, aumente o
+  128 MB. O motor cresce com o número de sessões conectadas; se encostar no limite, aumente o
   limite e a VPS antes de aceitar mais profissionais.

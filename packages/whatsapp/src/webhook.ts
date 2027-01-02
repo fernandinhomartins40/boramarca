@@ -3,7 +3,7 @@ import type { WhatsAppStatus } from '@boramarca/shared';
 import { jidToE164 } from './phone';
 import type { IgnoredReason, InboundKind, WebhookEvent } from './types';
 
-// Evolution API v2.3.7 webhook body: { event, instance, data, destination, date_time, sender, server_url, apikey }.
+// Webhook body sent by apps/motor (src/session.ts), Baileys-shaped: { event, instance, data, date_time }.
 const Envelope = z.object({
   event: z.string(),
   instance: z.string(),
@@ -53,8 +53,8 @@ const KIND_BY_TYPE: Record<string, InboundKind> = {
   stickerMessage: 'sticker',
 };
 
-/** Evolution/Baileys connection state -> product status. */
-export function mapEvolutionState(state: string | null | undefined): WhatsAppStatus {
+/** Engine connection state -> product status. */
+export function mapConnectionState(state: string | null | undefined): WhatsAppStatus {
   switch (state) {
     case 'open':
       return 'connected';
@@ -72,8 +72,8 @@ const isoOr = (value: string | undefined): string => {
   return Number.isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
 };
 
-/** Turns a raw Evolution webhook body (untrusted) into a domain event. Never throws. */
-export function parseEvolutionWebhook(body: unknown): WebhookEvent {
+/** Turns a raw webhook body (untrusted) into a domain event. Never throws. */
+export function parseWebhookBody(body: unknown): WebhookEvent {
   const env = Envelope.safeParse(body);
   if (!env.success) return { type: 'ignored', instance: null, event: null };
   const { event, instance, data, date_time } = env.data;
@@ -82,7 +82,7 @@ export function parseEvolutionWebhook(body: unknown): WebhookEvent {
   if (event === 'connection.update') {
     const d = ConnectionData.safeParse(data);
     if (!d.success) return ignored;
-    const status = mapEvolutionState(d.data.state);
+    const status = mapConnectionState(d.data.state);
     return {
       type: 'connection',
       instance,

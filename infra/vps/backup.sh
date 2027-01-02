@@ -1,5 +1,5 @@
 #!/bin/sh
-# Bora Marca: pg_dump diário (bancos boramarca e evolution), formato custom, guardado 14 dias.
+# Bora Marca: pg_dump diário do banco boramarca, formato custom, guardado 14 dias.
 # Roda da cópia do repositório na VPS (/opt/boramarca/infra/vps/backup.sh, atualizada a cada deploy) pelo
 # /etc/cron.d/boramarca que o infra/vps/preparar-vps.sh instala: 03:40, saída em /opt/boramarca-backups/backup.log.
 #
@@ -39,7 +39,7 @@ fi
 
 umask 077
 mkdir -p "$D"
-for db in boramarca evolution; do
+for db in boramarca; do
   if [ -n "$CHAVE" ]; then
     f="$D/$db-$TS.dump.age"
     # sh não tem pipefail: a falha do dump vira um arquivo de marca, conferido logo abaixo

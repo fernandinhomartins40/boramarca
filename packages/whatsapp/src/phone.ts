@@ -1,4 +1,4 @@
-/** `+5511912345678` -> `5511912345678` (Evolution wants digits only). */
+/** `+5511912345678` -> `5511912345678` (the engine wants digits only). */
 export const toProviderNumber = (phoneE164: string): string => phoneE164.replace(/\D/g, '');
 
 /**

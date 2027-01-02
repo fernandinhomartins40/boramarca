@@ -5,16 +5,16 @@ _ports_ (callbacks) para contadores, fatos do destinatário e auditoria.
 
 ## O que o pacote exporta
 
-| Export                                       | Para quê                                                                                                                                                                                   |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `WhatsAppGateway` (interface)                | `createSession`, `getQrCode`, `getPairingCode`, `getStatus`, `disconnect`, `deleteInstance`, `sendText`, `sendPresence`, `parseWebhook`. Não existe envio em massa.                        |
-| `EvolutionGateway`                           | Adaptador da Evolution API oficial **v2.3.7** (rotas conferidas no código-fonte dessa imagem). `fetch`, `sleep` e `now` injetáveis.                                                        |
-| `FakeGateway`, `FakeClock`                   | Testes e conta de demonstração das lojas: QR, pareamento, conexão (manual ou automática com `autoConnectMs`), queda de sessão, mensagens recebidas injetadas no formato real da Evolution. |
-| `parseEvolutionWebhook`                      | Corpo bruto do webhook → `WebhookEvent` (`message` / `connection` / `qr` / `ignored`). Nunca lança.                                                                                        |
-| `evaluateSend`                               | **Guarda de envio**, função pura.                                                                                                                                                          |
-| `createSender`                               | Guarda + gateway: o **único caminho de saída**.                                                                                                                                            |
-| `decideOutbox`, `partitionOutbox`            | Regra da fila de saída: segurar com sessão caída, descartar com mais de 30 min.                                                                                                            |
-| `readSendGuardConfig`, `readEvolutionConfig` | Leitura de variáveis de ambiente com Zod.                                                                                                                                                  |
+| Export                            | Para quê                                                                                                                                                                                 |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `WhatsAppGateway` (interface)     | `createSession`, `getQrCode`, `getPairingCode`, `getStatus`, `disconnect`, `deleteInstance`, `sendText`, `sendPresence`, `parseWebhook`. Não existe envio em massa.                      |
+| `MotorGateway`                    | Cliente HTTP do motor próprio (`apps/motor`). `fetch`, `sleep` e `now` injetáveis.                                                                                                       |
+| `FakeGateway`, `FakeClock`        | Testes e conta de demonstração das lojas: QR, pareamento, conexão (manual ou automática com `autoConnectMs`), queda de sessão, mensagens recebidas injetadas no formato real do webhook. |
+| `parseWebhookBody`                | Corpo bruto do webhook → `WebhookEvent` (`message` / `connection` / `qr` / `ignored`). Nunca lança.                                                                                      |
+| `evaluateSend`                    | **Guarda de envio**, função pura.                                                                                                                                                        |
+| `createSender`                    | Guarda + gateway: o **único caminho de saída**.                                                                                                                                          |
+| `decideOutbox`, `partitionOutbox` | Regra da fila de saída: segurar com sessão caída, descartar com mais de 30 min.                                                                                                          |
+| `readSendGuardConfig`             | Leitura das variáveis da guarda com Zod.                                                                                                                                                 |
 
 ## Como a API (B1) usa
 
@@ -23,20 +23,16 @@ _ports_ (callbacks) para contadores, fatos do destinatário e auditoria.
 ```ts
 const gateway = isDemo
   ? new FakeGateway({ autoConnectMs: 5000, clock: { now: () => new Date(), sleep: realSleep } })
-  : new EvolutionGateway({ baseUrl: cfg.EVOLUTION_BASE_URL, apiKey: cfg.EVOLUTION_API_KEY });
+  : new MotorGateway({ baseUrl: cfg.MOTOR_BASE_URL, apiKey: cfg.MOTOR_API_KEY });
 
-await gateway.createSession(instance, {
-  webhookUrl: `${cfg.PUBLIC_API_URL}/v1/webhooks/whatsapp/${instance}`,
-  webhookSecret: cfg.WHATSAPP_WEBHOOK_SECRET,
-}); // idempotente: se a instância existe, só atualiza o webhook
+await gateway.createSession(instance); // idempotente; o webhook é configurado no serviço do motor
 await gateway.getQrCode(instance); // GET /whatsapp/qr
 await gateway.getPairingCode(instance, phone); // GET /whatsapp/pairing-code (E.164)
 await gateway.disconnect(instance); // DELETE /whatsapp/session
 await gateway.deleteInstance(instance); // exclusão de conta (C1)
 ```
 
-Para pareamento por código, peça o código **antes** de pedir QR: com um QR já em andamento a
-Evolution ignora o número e o gateway lança `pairing_unavailable` (desconecte e tente de novo).
+Código e QR valem para a mesma sessão: dá para pedir o código com o QR na tela, e o contrário.
 
 ### Webhook (`POST /v1/webhooks/whatsapp/:instance`)
 
@@ -45,7 +41,7 @@ Evolution ignora o número e o gateway lança `pairing_unavailable` (desconecte 
 2. `const event = gateway.parseWebhook(body)` e responda 200 na hora.
 3. `event.type === 'message'`: se `ignored` (motivos `group`, `status`, `fromMe`, `unsupported`,
    `unknown_sender`), não processe. Senão, deduplique por `providerMessageId`, grave e enfileire
-   em `inbound`. Áudio vem decifrado em `audio.base64` (o webhook é criado com `base64: true`).
+   em `inbound`. Áudio vem decifrado em `audio.base64`.
 4. `event.type === 'connection'`: atualize `whatsapp_sessions.status/phone` e publique
    `whatsapp.status` (banner vermelho quando `disconnected`/`error`). Ao voltar a `connected`,
    drene a fila de saída (abaixo).
@@ -117,15 +113,17 @@ espaço) e `typingMs` de 2 a 8 s, proporcional ao tamanho, com ±1 s aleatório 
 
 ## Variáveis
 
-Ver `.env.example`. Evolution: `EVOLUTION_BASE_URL`, `EVOLUTION_API_KEY`,
-`WHATSAPP_WEBHOOK_SECRET`, `PUBLIC_API_URL` (mesmos nomes de `apps/api/.env.example`). Guarda:
+Ver `.env.example`. O endereço e a chave do motor ficam em `apps/api/.env.example`
+(`MOTOR_BASE_URL`, `MOTOR_API_KEY`, `WHATSAPP_WEBHOOK_SECRET`). Guarda:
 `WA_GUARD_PER_MINUTE`, `WA_GUARD_PER_DAY`, `WA_GUARD_TYPING_MIN_SECONDS`,
 `WA_GUARD_TYPING_MAX_SECONDS`, `WA_GUARD_MAX_CHARS`, `WA_GUARD_MAX_PARTS`,
 `WA_GUARD_DROP_QUEUED_AFTER_MINUTES` (vazio = `SEND_GUARD_DEFAULTS`).
 
 ## Amostras de webhook (`test/fixtures`)
 
-| Arquivo                                                                                                                                               | Origem                                                                                                                                                                                                             |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `qrcode-updated.json`, `connection-update-connecting.json`, `connection-update-close.json`, `rest-instance-create.json`, `rest-instance-connect.json` | **Capturados** da Evolution v2.3.7 local (instância descartável, já apagada). Só o PNG base64 foi encurtado e `apikey`/`hash` zerados.                                                                             |
-| `messages-upsert-{text,audio,group,status,fromme,image,lid-unresolved}.json`, `connection-update-open.json`                                           | **Montados** a partir do código-fonte da v2.3.7 (`prepareMessage`, `connectionUpdate`, envelope do webhook), pois exigem número pareado. Substituir por capturas reais (ver `docs/PENDENCIAS-HUMANAS.md`, item 8). |
+O motor manda o mesmo formato que a Evolution v2.3.7 mandava; as amostras vêm daquela época.
+
+| Arquivo                                                                                                     | Origem                                                                                                                                                                                                             |
+| ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `qrcode-updated.json`, `connection-update-connecting.json`, `connection-update-close.json`                  | **Capturados** da Evolution v2.3.7 local (instância descartável, já apagada). Só o PNG base64 foi encurtado e `apikey`/`hash` zerados.                                                                             |
+| `messages-upsert-{text,audio,group,status,fromme,image,lid-unresolved}.json`, `connection-update-open.json` | **Montados** a partir do código-fonte da v2.3.7 (`prepareMessage`, `connectionUpdate`, envelope do webhook), pois exigem número pareado. Substituir por capturas reais (ver `docs/PENDENCIAS-HUMANAS.md`, item 8). |

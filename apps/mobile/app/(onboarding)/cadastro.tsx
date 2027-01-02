@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, View } from 'react-native';
 import { router } from 'expo-router';
 import {
@@ -29,8 +29,15 @@ import {
   TextField,
   VoiceOrb,
 } from '@/components';
+import { data } from '@/data';
 import { useSession } from '@/features/auth/session';
-import { completeSignUp, suggestedServicesFor, useSignUpDraft } from '@/features/auth/signup';
+import {
+  completeSignUp,
+  professionsKey,
+  startFromKnownProfile,
+  suggestedServicesFor,
+  useSignUpDraft,
+} from '@/features/auth/signup';
 import { errorMessage, validateWeek } from '@/features/settings/format';
 import { ServiceForm, ServiceRow } from '@/features/settings/ServiceForm';
 import { WeekEditor } from '@/features/settings/WeekEditor';
@@ -59,6 +66,26 @@ export default function SignUpScreen() {
   const [saving, setSaving] = useState(false);
   const step = d.step;
 
+  // Account created on the website: name and profession are already on the server.
+  useEffect(() => {
+    const untouched = () => {
+      const { step: s, name, professions } = useSignUpDraft.getState();
+      return s === 1 && !name && professions.length === 0;
+    };
+    if (!untouched()) return;
+    data.profile
+      .getMe()
+      .then(({ professional: p, salon }) => {
+        if (untouched())
+          startFromKnownProfile({
+            name: p.name,
+            salonName: salon.name,
+            professions: p.professions,
+          });
+      })
+      .catch(() => undefined); // offline: the questions stay, nothing is lost
+  }, []);
+
   const go = (s: number) => {
     setError(null);
     setEditing(null);
@@ -72,7 +99,7 @@ export default function SignUpScreen() {
     }
     if (step === 2) {
       if (d.professions.length === 0) return setError('Escolha pelo menos uma profissão.');
-      const key = [...d.professions].sort().join(',');
+      const key = professionsKey(d.professions);
       if (key !== d.servicesFor)
         d.patch({ services: suggestedServicesFor(d.professions), servicesFor: key });
       return go(3);

@@ -37,8 +37,8 @@ fi
 echo "backup.sh"
 B="$T/b1"
 BACKUP_DIR="$B" DUMP_CMD="$T/dump-falso" sh "$DIR/backup.sh" >/dev/null
-confere "sem chave gera os dois .dump" '[ "$(ls "$B"/*.dump | wc -l)" = 2 ]'
-confere "sem chave o recibo diz cifrado=nao" 'grep -q "arquivos=2 cifrado=nao" "$B/ULTIMA_COPIA"'
+confere "sem chave gera o .dump" '[ "$(ls "$B"/*.dump | wc -l)" = 1 ]'
+confere "sem chave o recibo diz cifrado=nao" 'grep -q "arquivos=1 cifrado=nao" "$B/ULTIMA_COPIA"'
 confere "o dump tem o conteúdo do pg_dump" 'grep -q "PGDMP dados fictícios de boramarca" "$B"/boramarca-*.dump'
 confere "arquivos só do dono (umask 077)" '[ "$(stat -c %a "$B"/boramarca-*.dump)" = 600 ]'
 
@@ -59,14 +59,14 @@ confere "chave inválida sai com erro" '[ $r -ne 0 ]'
 if [ "$tem_age" = 1 ]; then
   B="$T/b4"
   BACKUP_DIR="$B" BACKUP_CHAVE_PUBLICA="$PUB" DUMP_CMD="$T/dump-falso" sh "$DIR/backup.sh" >/dev/null
-  confere "com chave gera os dois .dump.age" '[ "$(ls "$B"/*.dump.age | wc -l)" = 2 ]'
+  confere "com chave gera o .dump.age" '[ "$(ls "$B"/*.dump.age | wc -l)" = 1 ]'
   confere "com chave não fica .dump sem cifra" '[ -z "$(find "$B" -name "*.dump")" ]'
-  confere "o .dump.age abre com a chave privada" 'age -d -i "$T/id.txt" "$B"/evolution-*.dump.age | grep -q "PGDMP dados fictícios de evolution"'
+  confere "o .dump.age abre com a chave privada" 'age -d -i "$T/id.txt" "$B"/boramarca-*.dump.age | grep -q "PGDMP dados fictícios de boramarca"'
   confere "com chave o recibo diz cifrado=sim" 'grep -q "cifrado=sim" "$B/ULTIMA_COPIA"'
 
   B="$T/b5"; mkdir -p "$B"; echo "$PUB" >"$B/chave-publica.age"
   BACKUP_DIR="$B" DUMP_CMD="$T/dump-falso" sh "$DIR/backup.sh" >/dev/null
-  confere "lê a chave de chave-publica.age" '[ "$(ls "$B"/*.dump.age | wc -l)" = 2 ]'
+  confere "lê a chave de chave-publica.age" '[ "$(ls "$B"/*.dump.age | wc -l)" = 1 ]'
 
   B="$T/b6"
   BACKUP_DIR="$B" BACKUP_CHAVE_PUBLICA="$PUB" DUMP_CMD="$T/dump-quebrado" sh "$DIR/backup.sh" >/dev/null 2>&1
@@ -92,9 +92,9 @@ if [ "$tem_age" = 1 ]; then
   bash "$DIR/copia-externa.sh" --origem "$O" --destino "$D" --identidade "$T/id.txt" >/dev/null 2>&1
   r=$?
   confere "cópia cifrada com a chave certa sai com 0" '[ $r -eq 0 ]'
-  confere "copia os dois .dump.age" '[ "$(ls "$D"/*.dump.age | wc -l)" = 2 ]'
+  confere "copia o .dump.age" '[ "$(ls "$D"/*.dump.age | wc -l)" = 1 ]'
   confere "só .dump.age sai da VPS" '[ ! -e "$D/segredo.env" ] && [ ! -e "$D/ULTIMA_COPIA" ]'
-  confere "grava o recibo na origem com decifra=ok" 'grep -q "arquivos=2 decifra=ok" "$O/ULTIMA_COPIA_EXTERNA"'
+  confere "grava o recibo na origem com decifra=ok" 'grep -q "arquivos=1 decifra=ok" "$O/ULTIMA_COPIA_EXTERNA"'
 
   bash "$DIR/copia-externa.sh" --origem "$O" --destino "$D" --identidade "$T/outra.txt" >/dev/null 2>&1
   r=$?
@@ -112,7 +112,7 @@ if [ "$tem_age" = 1 ]; then
   bash "$DIR/copia-externa.sh" --origem "$O2" --destino "$D2" >/dev/null 2>&1
   r=$?
   confere "sem cópia recente sai com erro" '[ $r -eq 1 ]'
-  confere "sem cópia recente não apaga nada" '[ "$(ls "$D2"/*.dump.age | wc -l)" = 2 ]'
+  confere "sem cópia recente não apaga nada" '[ "$(ls "$D2"/*.dump.age | wc -l)" = 1 ]'
 
   echo "isto não é age" >"$D/boramarca-20991231-0340.dump.age"
   bash "$DIR/copia-externa.sh" --origem "$O" --destino "$D" >/dev/null 2>&1
@@ -120,7 +120,7 @@ if [ "$tem_age" = 1 ]; then
   confere "arquivo que não é age no destino sai com erro" '[ $r -eq 1 ]'
   rm -f "$D/boramarca-20991231-0340.dump.age"
 
-  echo "sem PGDMP" | age -r "$PUB" -o "$O/evolution-20991231-0340.dump.age"
+  echo "sem PGDMP" | age -r "$PUB" -o "$O/boramarca-20991231-0340.dump.age"
   bash "$DIR/copia-externa.sh" --origem "$O" --destino "$D" --identidade "$T/id.txt" >/dev/null 2>&1
   r=$?
   confere "arquivo que abre mas não é pg_dump sai com erro" '[ $r -eq 1 ]'
@@ -155,10 +155,17 @@ SHA_ANT="1111111111111111111111111111111111111111"
 SHA_NOVO="2222222222222222222222222222222222222222"
 SHA_QUEBRADO="3333333333333333333333333333333333333333"
 SHA_VELHO="0000000000000000000000000000000000000000"
+MOTOR_NOVO="4444444444444444444444444444444444444444"
+MOTOR_VELHO="5555555555555555555555555555555555555555"
 
 cat >"$DEPLOY_BIN/git" <<'X'
 #!/usr/bin/env bash
 echo "git $*" >> "$FAKE_STATE/git.log"
+# versão da pasta apps/motor: a release antiga (antes do motor próprio) não tem a pasta
+case "$*" in
+  rev-parse*"${SHA_NOVO}:apps/motor") echo "$MOTOR_NOVO" ;;
+  rev-parse*) exit 1 ;;
+esac
 exit 0
 X
 cat >"$DEPLOY_BIN/docker" <<'X'
@@ -177,7 +184,9 @@ case "${1:-}" in
       "ghcr.io/fernandinhomartins40/boramarca-api:latest" \
       "ghcr.io/fernandinhomartins40/boramarca-api:${SHA_ANT}" \
       "ghcr.io/fernandinhomartins40/boramarca-api:${SHA_NOVO}" \
-      "ghcr.io/fernandinhomartins40/boramarca-api:${SHA_VELHO}"
+      "ghcr.io/fernandinhomartins40/boramarca-api:${SHA_VELHO}" \
+      "ghcr.io/fernandinhomartins40/boramarca-motor:${MOTOR_NOVO}" \
+      "ghcr.io/fernandinhomartins40/boramarca-motor:${MOTOR_VELHO}"
     exit 0
     ;;
   rmi)
@@ -188,8 +197,12 @@ case "${1:-}" in
   compose)
     for arg in "$@"; do
       case "$arg" in
+        config)
+          printf '%s\n' web api migrate postgres redis motor whisper
+          exit 0
+          ;;
         pull)
-          echo "compose pull" >> "$FAKE_STATE/docker.log"
+          echo "compose ${*: -7}" >> "$FAKE_STATE/docker.log"
           [ "${FAKE_PULL_FAIL:-0}" = 1 ] && exit 1
           exit 0
           ;;
@@ -245,6 +258,8 @@ rodar_deploy() {
       SHA_ANT="$SHA_ANT" \
       SHA_NOVO="$SHA_NOVO" \
       SHA_VELHO="$SHA_VELHO" \
+      MOTOR_NOVO="$MOTOR_NOVO" \
+      MOTOR_VELHO="$MOTOR_VELHO" \
       bash "$DIR/boramarca-deploy"
 }
 
@@ -262,6 +277,9 @@ confere "deploy ok sai com 0" '[ $r -eq 0 ]'
 confere "imprime RELEASE_ANTERIOR para o deploy.yml" 'grep -q "^RELEASE_ANTERIOR=${SHA_ANT}$" "$T/deploy-ok.out"'
 confere "atualiza RELEASE no .env.prod" 'grep -q "^RELEASE=${SHA_NOVO}$" "$DEPLOY_APP/infra/.env.prod"'
 confere "remove imagem antiga mantendo atual e anterior" 'grep -q ":${SHA_VELHO}$" "$T/deploy-state/rmi.log" && ! grep -q ":${SHA_ANT}$" "$T/deploy-state/rmi.log" && ! grep -q ":${SHA_NOVO}$" "$T/deploy-state/rmi.log"'
+confere "grava a versão do motor no .env.prod" 'grep -q "^MOTOR_TAG=${MOTOR_NOVO}$" "$DEPLOY_APP/infra/.env.prod"'
+confere "baixa o motor e deixa o whisper de fora" 'grep -q "^compose pull web api migrate postgres redis motor$" "$T/deploy-state/docker.log"'
+confere "limpa motor antigo e mantém o atual" 'grep -q ":${MOTOR_VELHO}$" "$T/deploy-state/rmi.log" && ! grep -q ":${MOTOR_NOVO}$" "$T/deploy-state/rmi.log"'
 
 # Simulação 1: healthcheck local falha -> rollback automático dentro do boramarca-deploy
 : >"$T/deploy-state/git.log"

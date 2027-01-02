@@ -8,7 +8,7 @@ import { data } from '@/data';
 import { CodeInput } from '@/features/auth/CodeInput';
 import { formatPhone } from '@/features/auth/phone';
 import { useSession } from '@/features/auth/session';
-import { useSignUpDraft } from '@/features/auth/signup';
+import { startFromKnownProfile } from '@/features/auth/signup';
 import { ResendCode } from '@/features/auth/ResendCode';
 import { errorMessage } from '@/features/settings/format';
 import { useTheme } from '@/theme';
@@ -54,13 +54,12 @@ export default function CodeScreen() {
           : via === 'email'
             ? await data.auth.verifyEmailCode({ phone, code: value })
             : await data.auth.verifyOtp({ phone, code: value });
-      // Free sign-up: the quick sign-up starts with name, business and profession filled in.
+      // Free sign-up: name, business and profession were just typed, so they are not asked again.
       if (via === 'signup')
-        useSignUpDraft.getState().patch({
+        startFromKnownProfile({
           name: params.name ?? '',
           salonName: params.salonName ?? '',
           professions: [params.profession as Profession],
-          step: 1,
         });
       // The root guard takes it from here: new users → cadastro, others → agenda.
       useSession.getState().signIn(phone, res);

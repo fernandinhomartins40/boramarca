@@ -18,7 +18,7 @@ async function setup(
 ) {
   const clock = new FakeClock('2026-01-05T14:05:00Z');
   const gateway = new FakeGateway({ clock });
-  await gateway.createSession('bm-1', { webhookUrl: 'http://api/x', webhookSecret: 's' });
+  await gateway.createSession('bm-1');
   if (opts.connected !== false) await gateway.simulateConnect('bm-1', '+5511900000001');
   const audits: SendAuditEntry[] = [];
   let [lastMinute, today] = opts.counts ?? [0, 0];
@@ -142,14 +142,14 @@ describe('createSender', () => {
 });
 
 describe('FakeGateway', () => {
-  it('simulates QR, pairing, connection and session drop, emitting Evolution-format webhooks', async () => {
+  it('simulates QR, pairing, connection and session drop, emitting engine-format webhooks', async () => {
     const clock = new FakeClock();
     const gw = new FakeGateway({ clock });
     const events: WebhookEvent[] = [];
     gw.onWebhook((body) => {
       events.push(gw.parseWebhook(body));
     });
-    await gw.createSession('bm-1', { webhookUrl: 'u', webhookSecret: 's' });
+    await gw.createSession('bm-1');
     expect((await gw.getStatus('bm-1')).status).toBe('disconnected');
     const qr = await gw.getQrCode('bm-1');
     expect(qr.qr).toContain('fake-qr');
@@ -174,7 +174,7 @@ describe('FakeGateway', () => {
   it('demo mode connects by itself after autoConnectMs', async () => {
     const clock = new FakeClock();
     const gw = new FakeGateway({ clock, autoConnectMs: 5000 });
-    await gw.createSession('demo', { webhookUrl: 'u', webhookSecret: 's' });
+    await gw.createSession('demo');
     await gw.getQrCode('demo');
     clock.advance(4999);
     expect((await gw.getStatus('demo')).status).toBe('waiting_qr');
@@ -184,7 +184,7 @@ describe('FakeGateway', () => {
 
   it('injected inbound messages parse like real ones (text, audio, group, fromMe)', async () => {
     const gw = new FakeGateway();
-    await gw.createSession('bm-1', { webhookUrl: 'u', webhookSecret: 's' });
+    await gw.createSession('bm-1');
     expect(
       gw.parseWebhook(
         await gw.injectInbound('bm-1', { fromPhone: CLIENT, text: 'Oi', pushName: 'Fulano' }),

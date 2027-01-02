@@ -20,10 +20,10 @@ const Env = z.object({
   JWT_REFRESH_SECRET: z.string().min(32),
   JWT_ACCESS_TTL: z.string().default('15m'),
   JWT_REFRESH_TTL: z.string().default('30d'),
-  EVOLUTION_BASE_URL: z.url().optional(),
-  EVOLUTION_API_KEY: z.string().optional(),
+  /** WhatsApp engine service (apps/motor). Unset: simulated WhatsApp (never in production). */
+  MOTOR_BASE_URL: z.url().optional(),
+  MOTOR_API_KEY: z.string().min(16).optional(),
   WHATSAPP_WEBHOOK_SECRET: z.string().optional(),
-  PUBLIC_API_URL: z.url().optional(),
   REVIEW_PHONE: z.string().optional(),
   REVIEW_OTP: z.string().optional(),
   /** Firebase project (Authentication by phone = the SMS provider). Unset: POST /auth/firebase is 503. */
@@ -91,7 +91,7 @@ const Env = z.object({
   MAIL_REPLY_TO: z.email().default('contato@boramarca.com.br'),
   /** Team inbox for new site leads/contact messages; unset = no notice. */
   MAIL_OPS_TO: z.email().optional(),
-  /** Public addresses used in e-mail links (PUBLIC_API_URL is the internal one Evolution calls). */
+  /** Public addresses used in e-mail links. */
   PUBLIC_SITE_URL: z.url().default('https://boramarca.com.br'),
   PUBLIC_API_BASE_URL: z.url().default('https://api.boramarca.com.br'),
   /** Subscription billing (docs/COBRANCA.md). Without the key: billing writes answer 503. */

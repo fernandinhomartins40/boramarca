@@ -32,9 +32,17 @@ describe('parseSignup', () => {
     });
   });
   it('points at each wrong field', () => {
-    const r = parseSignup(form({ phone: '1133334444', email: 'x', profession: '', name: '', password: 'curta' }));
+    const r = parseSignup(
+      form({ phone: '1133334444', email: 'x', profession: '', name: '', password: 'curta' }),
+    );
     expect(r.ok).toBe(false);
     if (!r.ok)
-      expect(Object.keys(r.errors).sort()).toEqual(['email', 'name', 'password', 'phone', 'profession']);
+      expect(Object.keys(r.errors).sort()).toEqual([
+        'email',
+        'name',
+        'password',
+        'phone',
+        'profession',
+      ]);
   });
 });

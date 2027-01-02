@@ -2,12 +2,8 @@
 export { SEND_GUARD_DEFAULTS, WHATSAPP_WEBHOOK_SECRET_HEADER } from '@boramarca/shared';
 export * from './types';
 export { jidToE164, toProviderNumber } from './phone';
-export { parseEvolutionWebhook, mapEvolutionState } from './evolution-webhook';
-export {
-  EvolutionGateway,
-  EVOLUTION_WEBHOOK_EVENTS,
-  type EvolutionGatewayOptions,
-} from './evolution-gateway';
+export { parseWebhookBody, mapConnectionState } from './webhook';
+export { MotorGateway, type MotorGatewayOptions } from './motor-gateway';
 export {
   FakeGateway,
   FakeClock,
@@ -19,5 +15,4 @@ export {
 export * from './guard';
 export * from './outbox';
 export * from './sender';
-export { readEvolutionConfig, type EvolutionConfig } from './env';
 export const PACKAGE_NAME = '@boramarca/whatsapp';

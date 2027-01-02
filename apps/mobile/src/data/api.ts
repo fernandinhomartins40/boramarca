@@ -127,10 +127,8 @@ export function createApiData(api: ApiClient, phoneSignIn?: PhoneSignIn): DataLa
       previewMessage: (body) => api.call(r.ai.messagePreview, { body }),
     },
     whatsapp: {
-      createSession: (body) => api.call(r.whatsapp.createSession, { body }),
+      createWebLink: () => api.call(r.auth.webLink),
       getStatus: () => api.call(r.whatsapp.status),
-      getQr: () => api.call(r.whatsapp.qr),
-      getPairingCode: (phone) => api.call(r.whatsapp.pairingCode, { query: { phone } }),
       disconnect: async () => void (await api.call(r.whatsapp.deleteSession)),
     },
     account: {

@@ -95,11 +95,6 @@ export default function WhatsAppSettingsScreen() {
           {status.errorMessage ? <Text color="danger">{status.errorMessage}</Text> : null}
         </Card>
       )}
-      <Button
-        label={connected ? 'Reconectar' : 'Conectar'}
-        icon={RefreshCw}
-        onPress={() => router.push('/whatsapp')}
-      />
       {connected ? (
         <Button
           label="Desconectar"
@@ -107,7 +102,9 @@ export default function WhatsAppSettingsScreen() {
           icon={Unplug}
           onPress={() => setConfirm(true)}
         />
-      ) : null}
+      ) : (
+        <Button label="Conectar" icon={RefreshCw} onPress={() => router.push('/whatsapp')} />
+      )}
 
       <Section title="Limites de segurança">
         <View style={{ flexDirection: 'row', gap: t.spacing.md, padding: t.spacing.sm }}>

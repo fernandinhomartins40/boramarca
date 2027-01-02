@@ -1,5 +1,5 @@
 // Inbound side of plan section 5: webhook -> stored message -> `inbound` queue -> AI -> rule engine.
-import { and, asc, desc, eq, gt, inArray, lt, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, like, lt, ne, sql } from 'drizzle-orm';
 import type { Job } from 'bullmq';
 import { buildContext, interpretClientMessage } from '@boramarca/ia';
 import {
@@ -8,7 +8,12 @@ import {
   HEALTH_PROFESSIONS,
   type WhatsAppStatusResponse,
 } from '@boramarca/shared';
-import { isOptIn, isOptOut, type InboundMessageEvent } from '@boramarca/whatsapp';
+import {
+  isOptIn,
+  isOptOut,
+  WhatsAppGatewayError,
+  type InboundMessageEvent,
+} from '@boramarca/whatsapp';
 import {
   appointments,
   appointmentServices,
@@ -28,6 +33,7 @@ import type { ToolRunner } from '../ai/tools';
 import { publishMessage } from '../conversations/views';
 import type { Notify } from '../devices/notify';
 import type { Waitlist } from '../waitlist/service';
+import { REAL_INSTANCE_PREFIX } from './gateway';
 import type { Outbox } from './send';
 import { hadPastAppointment } from './send';
 
@@ -189,6 +195,35 @@ export function createInbound(
     }
     if (e.ignored || !e.fromPhone) return 'ignored';
     return (await storeMessage(session, e)) ? 'stored' : 'duplicate';
+  }
+
+  /**
+   * At startup: numbers we believe are linked but the engine does not know (session lost, or linked
+   * before the engine changed) become "disconnected" and the professional is told to connect again.
+   * Throws when the engine does not answer.
+   */
+  async function dropIfUnknown(instance: string): Promise<boolean> {
+    try {
+      await gateway.getStatus(instance);
+      return false;
+    } catch (err) {
+      if (!(err instanceof WhatsAppGatewayError && err.code === 'not_found')) throw err;
+      const data = { state: 'close' };
+      await handleWebhook(instance, { event: 'connection.update', instance, data });
+      return true;
+    }
+  }
+  async function dropUnknownSessions() {
+    const rows = await db
+      .select({ instance: whatsappSessions.instanceName })
+      .from(whatsappSessions)
+      .where(
+        and(
+          inArray(whatsappSessions.status, ['connected', 'connecting']),
+          like(whatsappSessions.instanceName, `${REAL_INSTANCE_PREFIX}%`),
+        ),
+      );
+    for (const { instance } of rows) await dropIfUnknown(instance);
   }
 
   /** Inbound worker, one message per conversation at a time (in order). */
@@ -407,6 +442,6 @@ export function createInbound(
     return { status: 'processed' };
   }
 
-  return { handleWebhook, process };
+  return { handleWebhook, dropIfUnknown, dropUnknownSessions, process };
 }
 export type Inbound = ReturnType<typeof createInbound>;

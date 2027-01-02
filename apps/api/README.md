@@ -5,7 +5,7 @@ Fastify 5 + Drizzle (Postgres) + Redis. Único dono do banco e das regras (plano
 ## Rodar
 
 ```bash
-pnpm dev:infra                 # na raiz: Postgres 5440, Redis 6390, Evolution 8085
+pnpm dev:infra                 # na raiz: Postgres 5440, Redis 6390
 cp apps/api/.env.example apps/api/.env
 pnpm db:migrate && pnpm db:seed
 pnpm --filter @boramarca/api dev   # http://localhost:3333
@@ -152,7 +152,7 @@ BullMQ (`src/lib/queues.ts`) e workers, que rodam no próprio processo da API.
     (`RATE_LIMIT_LEADS_MAX`/10 min) e cada rota `/auth/otp/*` (`RATE_LIMIT_OTP_MAX`/10 min). Atrás do
     Caddy, `TRUST_PROXY=true`.
 
-Gateway: Evolution com `EVOLUTION_BASE_URL`+`EVOLUTION_API_KEY`; sem elas, `FakeGateway` fora de
+Gateway: motor próprio (`apps/motor`) com `MOTOR_BASE_URL`+`MOTOR_API_KEY`; sem elas, `FakeGateway` fora de
 produção (em produção, as chamadas falham com 502). A conta de revisão (`REVIEW_PHONE`) usa sempre o
 WhatsApp simulado (instância `demo-…`, conecta sozinho em 5 s). LLM/transcrição sem chave: simulados
 fora de produção, desligados em produção. Push: `PUSH_PROVIDER` (`expo` em produção, `fake` fora).
@@ -184,8 +184,8 @@ Usam a infraestrutura do Docker: banco `boramarca_test` (recriado do zero a cada
   vínculo de conta ponta a ponta (authorize → code → token → refresh → a skill reconhece o
   profissional e responde decisão com `via: 'alexa'`), PKCE errado/código reusado, anúncio do
   Voice Monkey com HTTP simulado e token cifrado.
-- `review.test.ts` — conta de revisão com a Evolution configurada: entra, agenda, decisão
-  simulada pelo WhatsApp de demonstração, responde, exclui e recria; `EvolutionGateway` nunca
+- `review.test.ts` — conta de revisão com o motor configurado: entra, agenda, decisão
+  simulada pelo WhatsApp de demonstração, responde, exclui e recria; `MotorGateway` nunca
   chamado; telefone de conta real recusado; dados em sábado e domingo.
 - `salon-owner.test.ts` — dono responde decisão e remarca atendimento de alguém da equipe (motor
   de agenda, `audit_log` com `ownerId`), 404 para outro espaço, 403 para quem não é dono; filtro
@@ -231,7 +231,7 @@ Usam a infraestrutura do Docker: banco `boramarca_test` (recriado do zero a cada
   conta) e renova se a agenda de hoje está vazia. `pnpm db:seed` também a cria quando as
   variáveis existem.
 - WhatsApp sempre simulado: a sessão é `demo-<id>` e o `RoutingGateway` manda `demo-*` para o
-  `FakeGateway` (conecta sozinho 5 s depois do QR); a Evolution nunca é chamada (teste).
+  `FakeGateway` (conecta sozinho 5 s depois do QR); o motor nunca é chamado (teste).
 - Isolamento: é uma conta comum (escopo por profissional), sem equipe; não alcança dados de
   outros. Se `REVIEW_PHONE` pertencer a uma conta que não é a de revisão, o login com o código fixo
   é recusado (403 `REVIEW_PHONE_IN_USE`).

@@ -1,5 +1,5 @@
 // Verificação apenas (scripts/verificar-fluxo.mjs): a API de verdade, com FakeGateway (sem
-// Evolution), um FakeLlm roteirizado com as respostas do fluxo de exemplo do PDF e um relógio
+// motor), um FakeLlm roteirizado com as respostas do fluxo de exemplo do PDF e um relógio
 // ajustável. Sem chave nenhuma. Nunca usar em produção: recusa NODE_ENV=production.
 import { FakeLlm, toolReply, type LlmRequest } from '@boramarca/ia';
 import { buildApp } from '../src/app';

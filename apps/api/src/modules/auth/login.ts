@@ -2,7 +2,7 @@ import { and, eq, gt } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { TRIAL_DAYS, type OtpPurpose } from '@boramarca/shared';
 import { ensureReviewAccount } from '../../db/seed-review';
-import { otpCodes, professionals, salons } from '../../db/schema';
+import { otpCodes, professionals, salons, services, workingHours } from '../../db/schema';
 import { AppError } from '../../lib/errors';
 import type { Scope } from '../../plugins/auth';
 import { phoneProvenBySms } from '../signup/phone';
@@ -10,6 +10,30 @@ import { consumeOtp, isReviewPhone } from './otp';
 
 const accountNotFound = () =>
   new AppError(404, 'ACCOUNT_NOT_FOUND', 'Não existe conta com este número.');
+
+/**
+ * An owner with neither services nor working hours never finished the quick sign-up (e.g. created
+ * the account on the site): the app asks for them instead of opening an empty agenda.
+ */
+export async function setupPending(
+  app: FastifyInstance,
+  p: Pick<typeof professionals.$inferSelect, 'id' | 'role'>,
+): Promise<boolean> {
+  if (p.role !== 'owner') return false;
+  const [[service], [hours]] = await Promise.all([
+    app.db
+      .select({ id: services.id })
+      .from(services)
+      .where(eq(services.professionalId, p.id))
+      .limit(1),
+    app.db
+      .select({ id: workingHours.id })
+      .from(workingHours)
+      .where(eq(workingHours.professionalId, p.id))
+      .limit(1),
+  ]);
+  return !service && !hours;
+}
 
 /**
  * Dev code (123456) only: it matches any purpose, so pick `delete_account` when only that one is
@@ -76,7 +100,7 @@ export async function loginProvenPhone(
       .where(eq(professionals.id, p!.id))
       .returning();
   if (p) await phoneProvenBySms(app.messaging.core, p);
-  const isNewUser = !p;
+  const isNewUser = !p || (purpose === 'login' && (await setupPending(app, p)));
   if (!p) {
     if (!opts.createAccount || purpose === 'delete_account') throw accountNotFound();
     // First login: a salon of one, owned by this professional. The quick sign-up fills it in.
