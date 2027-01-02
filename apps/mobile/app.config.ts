@@ -197,7 +197,18 @@ const config: ExpoConfig = {
     '@react-native-firebase/app',
     '@react-native-firebase/auth',
     // Kotlin 2.3: firebase-auth 25 (BoM 35) traz metadados do Kotlin 2.4, que o 2.2 do RN não lê.
-    ['expo-build-properties', { ios: { useFrameworks: 'dynamic' }, android: { kotlinVersion: '2.3.21' } }],
+    // Picovoice deleted the git tag 4.0.1 its published pod points to (01/2027): our copy of the podspec
+    // (path relative to ios/) points to the same version by commit. Drop it when the SDK is upgraded.
+    [
+      'expo-build-properties',
+      {
+        ios: {
+          useFrameworks: 'dynamic',
+          extraPods: [{ name: 'Porcupine-iOS', podspec: '../pods/Porcupine-iOS.podspec.json' }],
+        },
+        android: { kotlinVersion: '2.3.21' },
+      },
+    ],
     './plugins/withBalcaoService.cjs',
     './plugins/withWakeWord.cjs',
     './plugins/withWindowsCmake.cjs',

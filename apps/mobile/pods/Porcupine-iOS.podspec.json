@@ -1,0 +1,35 @@
+{
+  "name": "Porcupine-iOS",
+  "module_name": "Porcupine",
+  "version": "4.0.1",
+  "license": {
+    "type": "Apache 2.0"
+  },
+  "summary": "iOS SDK for Picovoice's Porcupine wake word engine",
+  "description": "iOS SDK for Picovoice's Porcupine wake word engine. Same as the published 4.0.1.",
+  "homepage": "https://github.com/Picovoice/porcupine/tree/master/binding/ios",
+  "authors": {
+    "Picovoice": "hello@picovoice.ai"
+  },
+  "source": {
+    "git": "https://github.com/Picovoice/porcupine.git",
+    "commit": "58f357ae342308081f0df1b4b2cff02c3be40a53"
+  },
+  "platforms": {
+    "ios": "16.0"
+  },
+  "swift_versions": "5.7",
+  "vendored_frameworks": "lib/ios/PvPorcupine.xcframework",
+  "resource_bundles": {
+    "PorcupineResources": [
+      "resources/keyword_files/ios/{alexa,americano,blueberry,bumblebee,computer,grapefruit,grasshopper,hey google,hey siri,jarvis,ok google,picovoice,porcupine,terminator}_ios.ppn",
+      "lib/common/porcupine_params.pv"
+    ]
+  },
+  "source_files": "binding/ios/*.{swift}",
+  "exclude_files": "binding/ios/PorcupineAppTest/**",
+  "dependencies": {
+    "ios-voice-processor": ["~> 1.2.0"]
+  },
+  "swift_version": "5.7"
+}
